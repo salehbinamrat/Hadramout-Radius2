@@ -151,15 +151,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify independent upgrade chain before allocating VM
-        run: bash frontend/vps-install/safe-update/lab-independent-upgrade-chain.sh "$GITHUB_WORKSPACE" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$GITHUB_SHA" "$RUNNER_TEMP/independent-full-preflight"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify independent chain and fast regressions before allocating VM
+        run: |
+          bash frontend/vps-install/safe-update/lab-independent-upgrade-chain.sh "$GITHUB_WORKSPACE" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$GITHUB_SHA" "$RUNNER_TEMP/independent-full-preflight"
+          bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+          sudo -n bash frontend/vps-install/safe-update/lab-git-transport-test.sh --root-owned
+          node --test frontend/scripts/verify-independent-upgrade-evidence.test.mjs
+          node --check frontend/vps-install/safe-update/lab-panel-client.mjs
       - name: Install isolated VM tools
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
       - name: Exercise actual worker and authenticated admin API with independent releases
         run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh independent-full
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
       - name: Independently verify VM evidence against exact CI archive (not production approval)
         run: node frontend/scripts/verify-independent-upgrade-evidence.mjs "$RUNNER_TEMP/hadramout-vm-evidence.json" "$RUNNER_TEMP/radius2-isolated-vm-acceptance.json"
       - uses: actions/upload-artifact@v4

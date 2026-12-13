@@ -23,8 +23,8 @@ const endpoint=base+'/api/admin/system/changelog';
 try{
  if(mode==='submit')await prisma.adminUser.create({data:{id,username:id,name:id,password:'fixture-no-login',role:'SUPER_ADMIN',isActive:true}});
  const jwt=await encode({secret:env.NEXTAUTH_SECRET,maxAge:300,token:{id,sub:id,username:id,name:id,role:'SUPER_ADMIN'}});
- async function call(method,query='',body){
-  const r=await fetch(endpoint+query,{method,redirect:'error',signal:AbortSignal.timeout(60000),headers:{cookie:'next-auth.session-token='+jwt,...(body?{'content-type':'application/json','sec-fetch-site':'same-origin'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ async function call(method,query='',body,{authenticated=true,site='same-origin'}={}){
+  const r=await fetch(endpoint+query,{method,redirect:'error',signal:AbortSignal.timeout(60000),headers:{...(authenticated?{cookie:'next-auth.session-token='+jwt}:{}),...(body?{'content-type':'application/json','sec-fetch-site':site}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const data=await r.json();return {code:r.status,data};
  }
  if(mode==='submit'){
@@ -34,6 +34,35 @@ try{
   assert.equal(offer.data.hasUpdate,true,'approved fixture not available: '+offer.data.reason);
   assert.equal(offer.data.approval.commit,target);
   assert.equal(offer.data.approval.archiveSha256,digest);
+  const request={action:'update',targetCommit:target,archiveSha256:digest};
+  const before=await call('GET','?action=status');
+  assert.equal(before.code,200);
+  assert.notEqual(before.data.status.phase,'running');
+  // Use the same real signed session after modifying the fixture account.
+  // Rejected requests must not start the actual worker, even with valid approval.
+  async function expectDenied(reason,options={}){
+   const get=await call('GET','',undefined,options);
+   const post=await call('POST','',request,options);
+   assert.ok([401,403].includes(get.code),reason+' GET unexpectedly accepted: '+get.code);
+   assert.ok([401,403].includes(post.code),reason+' POST unexpectedly accepted: '+post.code);
+  }
+  await expectDenied('anonymous request',{authenticated:false});
+  try{
+   await prisma.adminUser.update({where:{id},data:{role:'VIEWER'}});
+   await expectDenied('stale signed session after demotion');
+   await prisma.adminUser.update({where:{id},data:{role:'SUPER_ADMIN',isActive:false}});
+   await expectDenied('stale signed session after suspension');
+  }finally{
+   await prisma.adminUser.update({where:{id},data:{role:'SUPER_ADMIN',isActive:true}});
+  }
+  const crossSite=await call('POST','',request,{site:'cross-site'});
+  assert.equal(crossSite.code,403,'cross-site update must be refused');
+  const malformed=await call('POST','',{...request,targetCommit:target.slice(0,7)});
+  assert.equal(malformed.code,400,'abbreviated commit must be refused');
+  const after=await call('GET','?action=status');
+  assert.equal(after.code,200);
+  assert.deepEqual(after.data.status,before.data.status,'denied requests changed worker status');
+  console.log('PASS: real admin API refused anonymous, demoted, suspended, cross-site and short-SHA requests; worker status unchanged.');
   const wrong=await call('POST','',{action:'update',targetCommit:target,archiveSha256:'0'.repeat(64)});
   assert.equal(wrong.code,409,'stale confirmation must be refused');
   const accepted=await call('POST','',{action:'update',targetCommit:target,archiveSha256:digest});
