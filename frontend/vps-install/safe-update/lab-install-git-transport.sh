@@ -26,6 +26,8 @@ for role in baseline workerTarget panelTarget; do
 done
 [ "$(git -C "$fixture/mirror.git" rev-parse refs/heads/main)" = "$sha" ]
 install -m 644 "$tool/lab-git-transport.sh" "$fixture/dispatch.sh"
+git config --file "$fixture/transport.gitconfig" --add safe.directory "$fixture/mirror.git"
+chmod 444 "$fixture/transport.gitconfig"
 find "$fixture/mirror.git" -type f -exec chmod 444 {} +
 find "$fixture/mirror.git" -type d -exec chmod 555 {} +
 # Worker uses a fixed PATH and clears Git environment. Substitute transport
@@ -36,13 +38,15 @@ cat >/usr/bin/git <<'WRAPPER'
 set -euo pipefail
 fixture=/opt/hadramout-radius2-lab-transport
 [ "$(hostname)" = hadramout-reboot-lab ] && [ "$(stat -c '%u:%a' "$fixture/dispatch.sh")" = 0:644 ] &&
-[ "$(stat -c '%u:%a' "$fixture/mirror.git")" = 0:555 ] || exit 2
+[ "$(stat -c '%u:%a' "$fixture/mirror.git")" = 0:555 ] &&
+[ "$(stat -c '%u:%a' "$fixture/transport.gitconfig")" = 0:444 ] || exit 2
 source "$fixture/dispatch.sh"
 lab_git_dispatch /usr/bin/git.hadramout-real "$fixture/mirror.git" "$@"
 WRAPPER
 chmod 755 /usr/bin/git
 runuser -u labapp -- test ! -w "$fixture/mirror.git"
 runuser -u labapp -- test ! -w "$fixture/dispatch.sh"
+runuser -u labapp -- test ! -w "$fixture/transport.gitconfig"
 probe=$(mktemp -d /var/www/.lab-transport-probe-XXXXXX)
 chown labapp:labapp "$probe"
 trap 'rm -rf -- "$probe"' EXIT

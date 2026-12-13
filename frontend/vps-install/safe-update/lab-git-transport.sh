@@ -23,5 +23,9 @@ lab_git_dispatch() {
     *) "$real" "${original[@]}"; return $? ;;
   esac
   # Scoped to this clone/fetch invocation; remote get-url still returns canonical.
-  "$real" -c "url.file://$mirror.insteadOf=$canonical" -c "safe.directory=$mirror" "${original[@]}"
+  # upload-pack does not reliably inherit -c safe.directory across the local
+  # transport boundary. Scope a dedicated fixture config to this invocation.
+  local config="${mirror%/*}/transport.gitconfig"
+  [ -f "$config" ] && [ ! -L "$config" ] || return 2
+  GIT_CONFIG_GLOBAL="$config" "$real" -c "url.file://$mirror.insteadOf=$canonical" "${original[@]}"
 }

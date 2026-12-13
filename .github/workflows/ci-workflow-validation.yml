@@ -40,6 +40,7 @@ jobs:
           bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
           bash -n frontend/vps-install/safe-update/lab-install-git-transport.sh
           bash frontend/vps-install/safe-update/lab-git-transport-test.sh
+          sudo -n bash frontend/vps-install/safe-update/lab-git-transport-test.sh --root-owned
 
       - name: Test independent upgrade-chain refusal and bundle identity
         run: |

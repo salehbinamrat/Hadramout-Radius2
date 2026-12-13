@@ -4,3 +4,6 @@
 - نفس إعادة التشغيل الثلاثة، الاستعادة، فحص host readiness، رفض digest خاطئ، تشغيل العامل الحقيقي، backup/restore، بيانات الأعمال، ثم طلب الترقية عبر API الإداري الحقيقي والتحقق من النسخة الجديدة وبياناتها. الموافقة والنقل مختبريان؛ ليس server-approved ولا إثبات GitHub main الحقيقي.
 - artifact مستقل صريح gitTransport=local-bundle-fixture، productionApproved=false، تحقق المضيف من commit/tree/archive. لا يستبدل مختبري التاريخ أو يمنح الدمج. الفحص الجديد جزء من حاجات release evidence. timeout 330 دقيقة لتغطية ثلاثة builds مع TCG، لا قياس سرعة جديد.
 - مرجعيات المصدر السابق موثقة في التقرير، مبدأ Git scoped rewrite تحقق محليًا بمستودع تجريبي فقط. اختبارات الدفعة الفعلية تنتظر CI. لا إنتاج أو دمج.
+
+## مراجعة قبل الرفع
+فشل اختبار نقل Git عند اختلاف المالك (exit 128، dubious ownership) محليًا رغم نجاح الاختبار المعتاد. أضيف config مخصص للمرآة المملوكة للجذر، صلاحية قراءة فقط، scoped invocation، واختبار بحساب غير مميز وبيئة worker نفسها. جرى إثبات حل clone محليًا؛ فحص clone/fetch المتكامل سيعاد في CI. لا safe.directory wildcard ولا تعديل إنتاجي.
