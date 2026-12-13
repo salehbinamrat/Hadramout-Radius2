@@ -183,9 +183,7 @@ jobs:
       - name: Build backend
         run: pnpm --filter @salfanet/backend build
 
-  # Temporary, read-only dependency preparation. It cannot satisfy backend-build:
-  # the reviewed generated lockfile must be committed before normal frozen CI passes.
-  prepare-security-test-lock:
+  security-contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -197,28 +195,15 @@ jobs:
         with:
           node-version: '24'
           cache: 'pnpm'
-      - name: Resolve exact Vitest dependency in disposable checkout
-        run: pnpm --filter @salfanet/backend add --save-dev --save-exact --lockfile-only vitest@5.1.2
-      - name: Validate generated dependency lock with frozen install
-        run: |
-          pnpm --filter @salfanet/backend... install --frozen-lockfile
-          pnpm --filter @salfanet/backend exec vitest --version
-          git diff --check
-      - uses: actions/upload-artifact@v4
-        with:
-          name: radius2-reviewed-lock-input
-          path: |
-            backend/package.json
-            pnpm-lock.yaml
-          if-no-files-found: error
-          retention-days: 7
+      - name: Install reviewed test dependencies
+        run: pnpm --filter @salfanet/backend... install --frozen-lockfile
       - name: Run existing static security contract suites
         run: pnpm --filter @salfanet/backend exec vitest run tests/cron-timezone-hardening.test.ts tests/phase7-database-hardening.test.ts tests/phase8-production-hardening.test.ts tests/pppoe-external-integrity.test.ts tests/radius-integrity.test.ts tests/security-hardening.test.ts
 
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, prepare-security-test-lock]
+    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
     steps:
       - uses: actions/checkout@v4
         with:
