@@ -103,24 +103,30 @@ jobs:
           persist-credentials: false
       - name: Exercise real systemd request and pre-switch interruption
         run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash frontend/vps-install/safe-update/systemd-request-test.sh
+  # Preserve the required reboot/full-worker gate; verify the actual independent
+  # VM result rather than allocating a duplicate VM using foreign history.
   debian-vm-reboot-lab:
+    needs: [debian-independent-full-upgrade-lab]
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify legacy fixture history before allocating a VM
-        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh legacy
-      - name: Install isolated virtual machine tools
-        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
-      - name: Verify VM reboot recovery, staged worker and subsequent admin API update
-        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: radius2-independent-full-upgrade-evidence
+          path: evidence
+      - name: Reverify complete independent reboot, worker and panel evidence
+        run: node frontend/scripts/verify-independent-upgrade-evidence.mjs evidence/hadramout-vm-evidence.json evidence/release-candidate-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: hadramout-vm-evidence
-          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          path: evidence/hadramout-vm-evidence.json
           if-no-files-found: error
           retention-days: 14
   debian-independent-reboot-lab:
@@ -184,16 +190,27 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify current-host fixture history before allocating a VM
-        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh current-host
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify independent release chain and transport before allocating VM
+        run: |
+          bash frontend/vps-install/safe-update/lab-independent-upgrade-chain.sh "$GITHUB_WORKSPACE" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$GITHUB_SHA" "$RUNNER_TEMP/independent-current-preflight"
+          bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+          sudo -n bash frontend/vps-install/safe-update/lab-git-transport-test.sh --root-owned
+          node --test frontend/scripts/verify-independent-upgrade-evidence.test.mjs
       - name: Install isolated virtual machine tools
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
-      - name: Qualify screenshot baseline to exact newer main via real authenticated panel
-        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh current-host
+      - name: Qualify independent Node22 host via real authenticated panel without valid terminal update
+        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh independent-current
+      - name: Verify exact independent panel-only evidence
+        run: node frontend/scripts/verify-independent-upgrade-evidence.mjs "$RUNNER_TEMP/hadramout-vm-evidence.json" "$RUNNER_TEMP/radius2-current-host-acceptance.json" independent-current
       - uses: actions/upload-artifact@v4
         with:
           name: hadramout-current-host-vm-evidence
-          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          path: |
+            ${{ runner.temp }}/hadramout-vm-evidence.json
+            ${{ runner.temp }}/radius2-current-host-acceptance.json
           if-no-files-found: error
           retention-days: 14
   update-panel-browser:
@@ -331,14 +348,14 @@ jobs:
         with:
           name: hadramout-vm-evidence
           path: evidence
-      - name: Verify exact accepted main candidate and produce non-approval report
-        run: node frontend/scripts/verify-release-candidate-evidence.mjs evidence/hadramout-vm-evidence.json evidence/release-candidate-report.json
+      - name: Verify exact isolated candidate and produce non-approval report
+        run: node frontend/scripts/verify-independent-upgrade-evidence.mjs evidence/hadramout-vm-evidence.json evidence/release-candidate-report.json
       - uses: actions/download-artifact@v4
         with:
           name: hadramout-current-host-vm-evidence
           path: current-evidence
-      - name: Verify screenshot baseline and exact newer main candidate
-        run: node frontend/scripts/verify-release-candidate-evidence.mjs current-evidence/hadramout-vm-evidence.json evidence/current-host-report.json current-host
+      - name: Verify independent Node22 baseline and exact candidate
+        run: node frontend/scripts/verify-independent-upgrade-evidence.mjs current-evidence/hadramout-vm-evidence.json evidence/current-host-report.json independent-current
       - uses: actions/upload-artifact@v4
         with:
           name: hadramout-release-candidate-report

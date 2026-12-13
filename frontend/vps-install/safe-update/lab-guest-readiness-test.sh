@@ -35,12 +35,13 @@ bash -n "$(dirname "$0")/debian-vm-full-worker-guest.sh"
 bash -n "$(dirname "$0")/debian-vm-panel-update-guest.sh"
 service_guest(){ printf 'setup=%s\n' "$1"; }
 guest(){ printf 'guest=%s\n' "$1"; }
-for scenario in legacy current-host independent-reboot independent-full; do
+for scenario in legacy current-host independent-reboot independent-full independent-current; do
   for accel_mode in tcg kvm; do
     case "$scenario" in
       legacy) expected_setup=setup ;;
       current-host) expected_setup=setup-current ;;
       independent-reboot|independent-full) expected_setup=setup-independent ;;
+      independent-current) expected_setup=setup-independent-current ;;
     esac
     [ "$(vm_setup_runtime "$scenario")" = "setup=$expected_setup" ]
     if [ "$scenario" = independent-reboot ]; then
@@ -64,4 +65,4 @@ if vm_run_upgrade_phase legacy unknown >"$d/dispatch"; then exit 1; fi
 grep -Fx 'vm_setup_runtime "$upgrade_scenario"' "$runner" >/dev/null
 grep -Fx 'vm_run_upgrade_phase "$upgrade_scenario" bootstrap' "$runner" >/dev/null
 grep -Fx 'vm_run_upgrade_phase "$upgrade_scenario" panel' "$runner" >/dev/null
-echo 'PASS: actual three-scenario dispatch independent of KVM/TCG; recovery-only and unknown inputs cannot request upgrades.'
+echo 'PASS: actual scenario dispatch independent of KVM/TCG; recovery-only and unknown inputs cannot request upgrades.'

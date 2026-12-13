@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateIndependentEvidence,workerBaseline} from './verify-independent-upgrade-evidence.mjs';
+import {validateIndependentEvidence,workerBaseline,initialBaseline} from './verify-independent-upgrade-evidence.mjs';
 const expected={commit:'a'.repeat(40),tree:'b'.repeat(40),archiveSha256:'c'.repeat(64)};
 const fixture={format:'hadramout-vm-evidence-v1',baselineCommit:workerBaseline,
  testedCommit:expected.commit,tree:expected.tree,archiveSha256:expected.archiveSha256,
@@ -19,3 +19,13 @@ for(const [key,value] of Object.entries({format:'wrong',baselineCommit:'d'.repea
  test('reject mismatched '+key,()=>assert.throws(()=>validateIndependentEvidence({...fixture,[key]:value},expected)));
 }
 test('reject absent fixture identity',()=>assert.throws(()=>validateIndependentEvidence({...fixture,gitTransport:undefined},expected)));
+
+test('independent current-host requires Node22 and initial baseline, panel only',()=>{
+ const current={...fixture,baselineCommit:initialBaseline,nodeVersion:'v22.24.0'};
+ const r=validateIndependentEvidence(current,expected,'independent-current');
+ assert.equal(r.panelOnlyUpgrade,true);
+ assert.equal(r.approvalEligible,false);
+ assert.throws(()=>validateIndependentEvidence(fixture,expected,'independent-current'));
+ assert.throws(()=>validateIndependentEvidence(current,expected,'independent-full'));
+ assert.throws(()=>validateIndependentEvidence(current,expected,'unknown'));
+});

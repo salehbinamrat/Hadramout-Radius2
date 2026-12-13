@@ -21,6 +21,9 @@ legacy) ;;
 current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;expected_tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
 independent-full) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;target=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
   expected_tree=$(node -e 'const c=require(process.argv[1]);if(c.baseline.commit!==process.argv[2]||c.workerTarget.commit!==process.argv[3])process.exit(1);process.stdout.write(c.workerTarget.tree)' "$tool/chain.json" "$baseline" "$target");;
+independent-current) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f
+  target=$(node -e 'const c=require(process.argv[1]);if(c.baseline.commit!==process.argv[2])process.exit(1);process.stdout.write(c.panelTarget.commit)' "$tool/chain.json" "$baseline")
+  expected_tree=$(node -e 'process.stdout.write(require(process.argv[1]).panelTarget.tree)' "$tool/chain.json");;
 *) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
 esac
 echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
@@ -123,7 +126,7 @@ systemctl reset-failed hadramout-update.service || true
 mariadb -uroot hadramout_vm -e "INSERT INTO radreply (username,attribute,op,value) VALUES ('ci_vm_card','Reply-Message','=','full-worker-fixture')"
 printf 'vm-shared-fixture\n' >/var/data/salfanet/uploads/ci-worker-marker.txt
 chown "$user:$user" /var/data/salfanet/uploads/ci-worker-marker.txt
-if [ "${1:-legacy}" = current-host ];then
+if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ];then
   verify_proxy_health "$baseline" http://127.0.0.1
   echo 'PASS: exact current-host bootstrap and wrong-digest refusal; no valid terminal update requested. Continue through admin API only.'
   exit 0

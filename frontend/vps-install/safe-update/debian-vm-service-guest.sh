@@ -43,7 +43,7 @@ card(){
   [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_vm_card' AND value='vm-fixture-only'")" = 1 ]
 }
 case "${1:-}" in
-setup|setup-current|setup-independent)
+setup|setup-current|setup-independent|setup-independent-current)
   [ -f "$private/fixture-meta" ] && [ -f "$private/swap.journal" ] && [ ! -e "$private/runtime-meta" ]
   grep -q '"errorCode":"rollback"' "$state/status.json"
   mapfile -t old <"$private/fixture-meta"
@@ -64,7 +64,7 @@ setup|setup-current|setup-independent)
   tmp=$(mktemp -d)
   version=v24.22.3
   # Match the owner screenshot for the independent current-host lab.
-  if [ "$1" = setup-current ];then version=v22.24.0;fi
+  if [ "$1" = setup-current ] || [ "$1" = setup-independent-current ];then version=v22.24.0;fi
   filename=node-$version-linux-x64.tar.xz
   base=https://nodejs.org/dist/$version
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
@@ -94,7 +94,7 @@ setup|setup-current|setup-independent)
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
   local_sha=6a8104a611262669222a7cf8bb647d1cf0716038
   if [ "$1" = setup-current ];then local_sha=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;fi
-  if [ "$1" = setup-independent ];then local_sha=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;fi
+  if [ "$1" = setup-independent ] || [ "$1" = setup-independent-current ];then local_sha=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;fi
   git_app -C "$app" cat-file -e "$local_sha^{commit}"
   [[ "$local_sha" =~ ^[a-f0-9]{40}$ ]]
   git_app -C "$app" checkout --detach "$local_sha"
