@@ -23,6 +23,24 @@ permissions:
   contents: read
 
 jobs:
+  historical-reference-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch and verify five exact historical reference commits
+        run: bash frontend/vps-install/safe-update/lab-import-historical-reference.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/radius2-historical-reference"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-historical-reference-evidence
+          path: ${{ runner.temp }}/radius2-historical-reference/reference-evidence.json
+          if-no-files-found: error
+          retention-days: 14
   update-source:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -150,6 +168,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   debian-independent-full-upgrade-lab:
+    needs: [historical-reference-import]
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -183,6 +202,7 @@ jobs:
           retention-days: 14
 
   debian-current-host-panel-lab:
+    needs: [historical-reference-import]
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -335,7 +355,7 @@ jobs:
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-independent-reboot-lab, debian-independent-full-upgrade-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
+    needs: [historical-reference-import, update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-independent-reboot-lab, debian-independent-full-upgrade-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
     steps:
       - uses: actions/checkout@v4
         with:

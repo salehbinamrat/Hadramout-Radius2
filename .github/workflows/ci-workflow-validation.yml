@@ -44,6 +44,7 @@ jobs:
           bash -n frontend/vps-install/safe-update/debian-vm-service-guest.sh
           bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
           bash -n frontend/vps-install/safe-update/lab-install-git-transport.sh
+          bash -n frontend/vps-install/safe-update/lab-import-historical-reference.sh
           bash frontend/vps-install/safe-update/lab-git-transport-test.sh
           sudo -n bash frontend/vps-install/safe-update/lab-git-transport-test.sh --root-owned
           node --check frontend/vps-install/safe-update/lab-panel-client.mjs
