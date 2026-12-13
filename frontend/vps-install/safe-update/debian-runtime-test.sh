@@ -25,7 +25,17 @@ trap cleanup EXIT
 trap 'echo "Runtime fixture failed at line $LINENO" >&2; if [ -S "$PM2_HOME/rpc.sock" ]; then pm2 list || true;pm2 logs --nostream --lines 15 || true;fi' ERR
 target=$(git -C "$ROOT" rev-parse HEAD)
 [[ "$target" =~ ^[a-f0-9]{40}$ ]]
-source "$tool/schema-compat-fixture.sh"
+mode="${1:-legacy}"
+case "$mode" in
+  legacy) source "$tool/schema-compat-fixture.sh" ;;
+  independent-fresh)
+    [ "$target" = "${GITHUB_SHA:?exact CI candidate SHA required}" ]
+    git -C "$ROOT" show "$target:backend/prisma/schema.prisma" >"$DIR/candidate-schema.prisma"
+    cmp "$DIR/candidate-schema.prisma" "$ROOT/backend/prisma/schema.prisma"
+    schema_mode=independent-fresh
+    ;;
+  *) echo 'Unknown runtime fixture mode' >&2; exit 2 ;;
+esac
 export NEXTAUTH_SECRET="$(openssl rand -hex 32)"
 export CRON_SECRET="$(openssl rand -hex 32)"
 export NEXTAUTH_URL=http://127.0.0.1:18080
@@ -133,5 +143,9 @@ done
 result=$(timeout 5 radtest -t pap hadramout_ci incorrect-fixture-password 127.0.0.1 0 testing123 2>&1 || true)
 grep -q 'Access-Reject' <<<"$result"
 echo 'PASS: actual candidate standalone builds, PM2 front/back, Nginx, MariaDB outage/recovery, API auth, and isolated FreeRADIUS accept/reject. Not a full Debian VM upgrade.'
-# Run in this same disposable container, keeping MariaDB, Nginx and RADIUS alive.
-source "$tool/legacy-switch-test.sh"
+# The historical upgrade remains mandatory in the separate legacy job.
+if [ "$mode" = legacy ]; then
+  source "$tool/legacy-switch-test.sh"
+else
+  echo 'PASS: independent fresh runtime only; no historical upgrade or production approval.'
+fi

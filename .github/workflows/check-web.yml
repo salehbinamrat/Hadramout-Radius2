@@ -73,6 +73,27 @@ jobs:
         run: npm install --global pm2@6.0.8 --no-audit --no-fund
       - name: Build candidate, exercise services and rehearse legacy release switching
         run: bash frontend/vps-install/safe-update/debian-runtime-test.sh
+
+  debian-independent-runtime-lab:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 55
+    steps:
+      - name: Install disposable Debian service dependencies
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Install pinned PM2 for isolated runtime
+        run: npm install --global pm2@6.0.8 --no-audit --no-fund
+      - name: Build and exercise exact independent candidate (fresh install; no upgrade claim)
+        run: bash frontend/vps-install/safe-update/debian-runtime-test.sh independent-fresh
   systemd-request-lab:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -197,24 +218,52 @@ jobs:
           cache: 'pnpm'
       - name: Install reviewed test dependencies
         run: pnpm --filter @salfanet/backend... install --frozen-lockfile
-      - name: Generate independent schema baseline candidate (review only)
-        run: |
-          mkdir -p /tmp/radius2-schema-evidence
-          pnpm --filter @salfanet/backend exec prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/radius2-schema-evidence/0_init.candidate.sql
-          test -s /tmp/radius2-schema-evidence/0_init.candidate.sql
-          sha256sum /tmp/radius2-schema-evidence/0_init.candidate.sql > /tmp/radius2-schema-evidence/sha256.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: radius2-schema-baseline-review-only
-          path: /tmp/radius2-schema-evidence/
-          if-no-files-found: error
       - name: Run existing static security contract suites
         run: pnpm --filter @salfanet/backend exec vitest run tests/cron-timezone-hardening.test.ts tests/phase7-database-hardening.test.ts tests/phase8-production-hardening.test.ts tests/pppoe-external-integrity.test.ts tests/radius-integrity.test.ts tests/security-hardening.test.ts tests/invoice-reminder-claim.test.ts
+
+  schema-baseline-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-root
+          MARIADB_DATABASE: hadramout_schema_lab
+          MARIADB_USER: fixture
+          MARIADB_PASSWORD: fixture
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      DATABASE_URL: mysql://fixture:fixture@127.0.0.1:3306/hadramout_schema_lab
+      SCHEMA_LAB_CONTAINER: ${{ job.services.mariadb.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm --filter @salfanet/backend... install --frozen-lockfile
+      - name: Prove fresh schema and additive migration replay on disposable MariaDB
+        run: bash frontend/vps-install/safe-update/independent-schema-lab.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-independent-schema-evidence
+          path: ${{ runner.temp }}/radius2-schema-lab/
+          if-no-files-found: error
+          retention-days: 14
 
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
+    needs: [update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
     steps:
       - uses: actions/checkout@v4
         with:
