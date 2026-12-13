@@ -157,10 +157,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
       - name: Exercise actual worker and authenticated admin API with independent releases
         run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh independent-full
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Independently verify VM evidence against exact CI archive (not production approval)
+        run: node frontend/scripts/verify-independent-upgrade-evidence.mjs "$RUNNER_TEMP/hadramout-vm-evidence.json" "$RUNNER_TEMP/radius2-isolated-vm-acceptance.json"
       - uses: actions/upload-artifact@v4
         with:
           name: radius2-independent-full-upgrade-evidence
-          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          path: |
+            ${{ runner.temp }}/hadramout-vm-evidence.json
+            ${{ runner.temp }}/radius2-isolated-vm-acceptance.json
           if-no-files-found: error
           retention-days: 14
 
