@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.x'
@@ -37,3 +38,14 @@ jobs:
           bash -n frontend/vps-install/safe-update/debian-vm-reboot-test.sh
           bash -n frontend/vps-install/safe-update/debian-vm-service-guest.sh
           bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+
+      - name: Test independent upgrade-chain refusal and bundle identity
+        run: |
+          bash frontend/vps-install/safe-update/lab-independent-upgrade-chain-test.sh
+          bash frontend/vps-install/safe-update/lab-independent-upgrade-chain.sh "$GITHUB_WORKSPACE" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$GITHUB_SHA" "$RUNNER_TEMP/radius2-upgrade-chain"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-upgrade-chain-preflight
+          path: ${{ runner.temp }}/radius2-upgrade-chain/chain.json
+          if-no-files-found: error
+          retention-days: 14
