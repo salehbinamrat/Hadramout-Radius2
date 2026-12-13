@@ -252,7 +252,15 @@ describe('Phase 7 — Database & Final Backend Hardening', () => {
 
     it('parallelizes waProviders and company queries', () => {
       expect(invoiceJobs).toMatch(/Promise\.all\(/);
-      expect(invoiceJobs).toMatch(/whatsapp_providers\.findMany[\s\S]*company\.findFirst/);
+      const start = invoiceJobs.indexOf('const [waProviders, company, emailSettings] = await Promise.all([');
+      expect(start).toBeGreaterThan(-1);
+      const end = invoiceJobs.indexOf(']);', start);
+      expect(end).toBeGreaterThan(start);
+      const batch = invoiceJobs.slice(start, end);
+      expect(batch).toContain('prisma.whatsapp_providers.count(');
+      expect(batch).toContain('prisma.company.findFirst(');
+      expect(batch).toContain('prisma.emailSettings.findFirst(');
+      expect(invoiceJobs).toContain('waProviders > 0');
     });
   });
 

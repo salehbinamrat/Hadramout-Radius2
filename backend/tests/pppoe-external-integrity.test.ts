@@ -114,9 +114,15 @@ describe('Phase 4 — PPPoE Workflow & External Side Effect Hardening', () => {
       // Find the create section
       const createSection = content.substring(
         content.indexOf('ATOMIC: DB create + RADIUS sync'),
-        content.indexOf('return { user:')
+        content.indexOf('return { user:', content.indexOf('ATOMIC: DB create + RADIUS sync'))
       );
-      expect(createSection).toContain('$transaction');
+      expect(createSection).toContain('await prisma.$transaction(async (tx)');
+      expect(createSection).toContain('await tx.pppoeUser.create(');
+      expect(createSection).toContain('await tx.radcheck.create(');
+      expect(createSection).toContain('await tx.invoice.create(');
+      expect(createSection).toContain('await enqueueTask(tx,');
+      expect(createSection).not.toContain('await prisma.pppoeUser.create(');
+      expect(createSection).not.toContain('catch (syncError)');
       expect(createSection).toContain('enqueueTask');
       expect(createSection).toContain('sync_mikrotik_create');
       expect(createSection).toContain('send_wa');
@@ -128,7 +134,7 @@ describe('Phase 4 — PPPoE Workflow & External Side Effect Hardening', () => {
       // The create section should not have fire-and-forget pattern
       const createSection = content.substring(
         content.indexOf('ATOMIC: DB create + RADIUS sync'),
-        content.indexOf('return { user:')
+        content.indexOf('return { user:', content.indexOf('ATOMIC: DB create + RADIUS sync'))
       );
       // Should NOT contain the old fire-and-forget pattern
       expect(createSection).not.toMatch(/managePppSecret\([^)]+\)\.then\(/);
@@ -138,7 +144,7 @@ describe('Phase 4 — PPPoE Workflow & External Side Effect Hardening', () => {
       const content = readFile('server/services/pppoe.service.ts');
       const createSection = content.substring(
         content.indexOf('ATOMIC: DB create + RADIUS sync'),
-        content.indexOf('return { user:')
+        content.indexOf('return { user:', content.indexOf('ATOMIC: DB create + RADIUS sync'))
       );
       // Should enqueue WA via outbox, not call sendAdminCreateUser directly
       expect(createSection).not.toMatch(/await sendAdminCreateUser\(/);

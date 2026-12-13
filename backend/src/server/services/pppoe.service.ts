@@ -433,50 +433,6 @@ export async function createPppoeUser(
     }
   }
 
-  const user = await prisma.pppoeUser.create({
-    data: {
-      id: crypto.randomUUID(),
-      username,
-      customerId,
-      password,
-      profileId,
-      routerId: routerId || null,
-      areaId: areaId || null,
-      name: resolvedName,
-      phone: resolvedPhone,
-      email: email || null,
-      address: address || null,
-      latitude: latitude ? parseFloat(String(latitude)) : null,
-      longitude: longitude ? parseFloat(String(longitude)) : null,
-      ipAddress: ipAddress || null,
-      macAddress: cleanMac(macAddress),
-      comment: comment || null,
-      expiredAt: finalExpiredAt,
-      status: pendingApproval ? 'pending_approval' : 'active',
-      subscriptionType: subscriptionType || 'POSTPAID',
-      billingDay: storedBillingDay,
-      postpaidIsolirMode: isIsolirMode(postpaidIsolirMode) ? postpaidIsolirMode : await defaultPostpaidIsolirMode(),
-      idCardNumber: idCardNumber || null,
-      idCardPhoto: idCardPhoto || null,
-      installationPhotos: installationPhotos ?? null,
-      followRoad: !!followRoad,
-      referralCode: await generateUniqueReferralCode(),
-      ...((data as any).autoIsolationEnabled !== undefined && { autoIsolationEnabled: !!(data as any).autoIsolationEnabled }),
-      ...(registeredAt ? { createdAt: new Date(registeredAt) } : {}),
-      ...(pppoeCustomerId ? { pppoeCustomerId } : {}),
-      // PSB wizard fields
-      ...(odp ? { odp } : {}),
-      ...(discount !== undefined ? { discount: parseInt(String(discount)) || 0 } : {}),
-      ...(discountNote ? { discountNote } : {}),
-      ...(installDate ? { installDate: new Date(installDate) } : {}),
-      ...(connectionType ? { connectionType: connectionType as any } : {}),
-      ...(registeredByTechnicianId ? { registeredByTechnicianId } : {}),
-      installerId: installerId || null,
-      // Approval workflow
-      ...(pendingApproval ? { approvalStatus: 'pending' } : {}),
-    } as never,
-  });
-
   // Resolve area name for notifications (before transaction)
   let areaName: string | undefined;
   if (areaId) {
@@ -484,175 +440,209 @@ export async function createPppoeUser(
     areaName = area?.name;
   }
 
-  // â”€â”€â”€ ATOMIC: DB create + RADIUS sync + invoice in single transaction â”€â”€â”€â”€â”€â”€
-  // External side effects (MikroTik, WhatsApp, Email) are enqueued to the
-  // external_task outbox table within the same transaction, ensuring they
-  // are only created if the DB operation succeeds.
-  let radiusSynced = false;
+  const defaultIsolirMode = isIsolirMode(postpaidIsolirMode) ? postpaidIsolirMode : await defaultPostpaidIsolirMode();
+  const referralCode = await generateUniqueReferralCode();
 
-  if (!noPppoeAccount && password && !pendingApproval) {
-    try {
+  // ATOMIC: DB create + RADIUS sync + invoice + external outbox.
+  // A failed RADIUS, invoice or outbox write must roll back the new user.
+  const { user, radiusSynced } = await prisma.$transaction(async (tx) => {
+    const user = await tx.pppoeUser.create({
+      data: {
+        id: crypto.randomUUID(),
+        username,
+        customerId,
+        password,
+        profileId,
+        routerId: routerId || null,
+        areaId: areaId || null,
+        name: resolvedName,
+        phone: resolvedPhone,
+        email: email || null,
+        address: address || null,
+        latitude: latitude ? parseFloat(String(latitude)) : null,
+        longitude: longitude ? parseFloat(String(longitude)) : null,
+        ipAddress: ipAddress || null,
+        macAddress: cleanMac(macAddress),
+        comment: comment || null,
+        expiredAt: finalExpiredAt,
+        status: pendingApproval ? 'pending_approval' : 'active',
+        subscriptionType: subscriptionType || 'POSTPAID',
+        billingDay: storedBillingDay,
+        postpaidIsolirMode: isIsolirMode(postpaidIsolirMode) ? postpaidIsolirMode : defaultIsolirMode,
+        idCardNumber: idCardNumber || null,
+        idCardPhoto: idCardPhoto || null,
+        installationPhotos: installationPhotos ?? null,
+        followRoad: !!followRoad,
+        referralCode: referralCode,
+        ...((data as any).autoIsolationEnabled !== undefined && { autoIsolationEnabled: !!(data as any).autoIsolationEnabled }),
+        ...(registeredAt ? { createdAt: new Date(registeredAt) } : {}),
+        ...(pppoeCustomerId ? { pppoeCustomerId } : {}),
+        // PSB wizard fields
+        ...(odp ? { odp } : {}),
+        ...(discount !== undefined ? { discount: parseInt(String(discount)) || 0 } : {}),
+        ...(discountNote ? { discountNote } : {}),
+        ...(installDate ? { installDate: new Date(installDate) } : {}),
+        ...(connectionType ? { connectionType: connectionType as any } : {}),
+        ...(registeredByTechnicianId ? { registeredByTechnicianId } : {}),
+        installerId: installerId || null,
+        // Approval workflow
+        ...(pendingApproval ? { approvalStatus: 'pending' } : {}),
+      } as never,
+    });
+    let radiusSynced = false;
+    if (!noPppoeAccount && password && !pendingApproval) {
       const nasIdentifier = routerId || null;
+    // RADIUS sync (DB-level â€” atomic with user creation)
+    await tx.radcheck.deleteMany({ where: { username, nas_identifier: nasIdentifier } });
+    await tx.radusergroup.deleteMany({ where: { username, nas_identifier: nasIdentifier } });
+    await tx.radreply.deleteMany({ where: { username, nas_identifier: nasIdentifier } });
 
-      await prisma.$transaction(async (tx) => {
-        // RADIUS sync (DB-level â€” atomic with user creation)
-        await tx.radcheck.deleteMany({ where: { username, nas_identifier: nasIdentifier } });
-        await tx.radusergroup.deleteMany({ where: { username, nas_identifier: nasIdentifier } });
-        await tx.radreply.deleteMany({ where: { username, nas_identifier: nasIdentifier } });
+    await tx.radcheck.create({
+      data: { username, attribute: 'Cleartext-Password', op: ':=', value: password, nas_identifier: nasIdentifier },
+    });
 
-        await tx.radcheck.create({
-          data: { username, attribute: 'Cleartext-Password', op: ':=', value: password, nas_identifier: nasIdentifier },
-        });
+    await tx.radusergroup.create({
+      data: { username, groupname: profile.groupName, priority: 0, nas_identifier: nasIdentifier },
+    });
 
-        await tx.radusergroup.create({
-          data: { username, groupname: profile.groupName, priority: 0, nas_identifier: nasIdentifier },
-        });
-
-        if (ipAddress) {
-          await tx.radreply.create({
-            data: { username, attribute: 'Framed-IP-Address', op: ':=', value: ipAddress, nas_identifier: nasIdentifier },
-          });
-        }
-
-        await tx.pppoeUser.update({
-          where: { id: user.id },
-          data: { syncedToRadius: true, lastSyncAt: new Date() },
-        });
-
-        // â”€â”€â”€ Enqueue external tasks (same transaction) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        const { enqueueTask } = await import('./external-task.service');
-
-        // MikroTik sync — based on connectionType
-        if (routerId) {
-          const router = await tx.router.findUnique({
-            where: { id: routerId },
-            select: { authMode: true },
-          });
-          const { shouldCreate, disabled } = shouldCreatePppSecret(router?.authMode);
-          const mtProfile = await getMikrotikProfileName(profileId);
-          const effectiveConnType = connectionType || 'PPPOE';
-
-          if (effectiveConnType === 'PPPOE' && shouldCreate) {
-            // PPPoE: create PPP secret
-            await enqueueTask(tx, 'pppoe_user', user.id, 'sync_mikrotik_create', {
-              routerId,
-              username,
-              password,
-              profile: mtProfile || undefined,
-              disabled,
-              comment: `Salfanet-${user.id.slice(0, 8)}`,
-            });
-          } else if (effectiveConnType === 'STATIC_IP') {
-            // Static IP: create ARP entry on MikroTik
-            await enqueueTask(tx, 'pppoe_user', user.id, 'sync_mikrotik_arp_create', {
-              routerId,
-              ipAddress: ipAddress || '',
-              macAddress: macAddress || '',
-              comment: `Salfanet-${user.id.slice(0, 8)}`,
-            });
-          } else if (effectiveConnType === 'HOTSPOT') {
-            // Hotspot: create hotspot user on MikroTik
-            await enqueueTask(tx, 'pppoe_user', user.id, 'sync_mikrotik_hotspot_create', {
-              routerId,
-              username,
-              password,
-              profile: mtProfile || undefined,
-              ipAddress: ipAddress || '',
-              disabled,
-              comment: `Salfanet-${user.id.slice(0, 8)}`,
-            });
-          }
-        }
-
-        // FreeRADIUS reload
-        await enqueueTask(tx, 'pppoe_user', user.id, 'reload_radius', {});
-
-        // First invoice (if requested), inside the transaction
-        if (initialInvoiceFollows) {
-          const invoiceId = crypto.randomUUID();
-          const invoiceNumber = generateInvoiceNumber();
-          const company = await tx.company.findFirst({ select: { baseUrl: true } });
-          const baseUrl = company?.baseUrl || 'http://localhost:3000';
-          const paymentToken = randomBytes(32).toString('hex');
-          const paymentLink = `${baseUrl}/pay/${paymentToken}`;
-          await tx.invoice.create({
-            data: {
-              id: invoiceId,
-              invoiceNumber,
-              userId: user.id,
-              amount: firstPeriod.totalAmount,
-              baseAmount: firstPeriod.baseAmount,
-              ...(firstPeriod.taxRate !== null && { taxRate: firstPeriod.taxRate }),
-              // Installation-only invoice (postpaid): due in a week, like an approved registration.
-              dueDate: firstPeriod.serviceDeferred ? new Date(now.getTime() + 7 * 86_400_000) : finalExpiredAt,
-              status: 'PENDING',
-              invoiceType: firstPeriod.serviceDeferred ? 'INSTALLATION' : 'MONTHLY',
-              customerName: resolvedName,
-              customerPhone: resolvedPhone,
-              customerUsername: username,
-              paymentToken,
-              paymentLink,
-              createdAt: new Date(),
-              ...(firstPeriod.serviceDeferred && { notes: 'Biaya instalasi. Tagihan layanan pertama dibuat otomatis bulan depan.' }),
-              ...(firstPeriod.prorated && !firstPeriod.serviceDeferred && {
-                notes: `Prorata ${formatYMD(firstPeriod.activationDate)} s/d ${formatYMD(firstPeriod.periodEndDate)}: ${firstPeriod.days} dari ${firstPeriod.cycleDays} hari${firstPeriod.bundledNextCycle ? ', ditambah 1 siklus penuh' : ''}`,
-              }),
-            },
-          });
-        }
-
-        // The customer hears from us once the service is on. With a first invoice (for the admin only)
-        // that is when it is paid; without one the account is on now.
-        // WhatsApp notification
-        if (!initialInvoiceFollows) await enqueueTask(tx, 'pppoe_user', user.id, 'send_wa', {
-          template: 'admin_create_user',
-          data: {
-            customerName: resolvedName,
-            customerPhone: resolvedPhone,
-            customerId: user.customerId || undefined,
-            username,
-            password,
-            profileName: profile.name,
-            area: areaName,
-            expiredAt: finalExpiredAt,
-          },
-          idempotencyKey: `create_user_${user.id}`,
-        });
-
-        // Email notification
-        if (email && !initialInvoiceFollows) {
-          await enqueueTask(tx, 'pppoe_user', user.id, 'send_email', {
-            template: 'admin_create_user',
-            data: {
-              email,
-              customerName: resolvedName,
-              username,
-              password,
-              profileName: profile.name,
-              area: areaName,
-            },
-            idempotencyKey: `create_user_email_${user.id}`,
-          });
-        }
-      });
-
-      radiusSynced = true;
-    } catch (syncError) {
-      console.error('RADIUS sync / external task enqueue error:', syncError);
-    }
-  } else if (noPppoeAccount && ipAddress && !pendingApproval) {
-    try {
-      const nasIdentifier = routerId || null;
-      await prisma.radreply.create({
+    if (ipAddress) {
+      await tx.radreply.create({
         data: { username, attribute: 'Framed-IP-Address', op: ':=', value: ipAddress, nas_identifier: nasIdentifier },
       });
-      await prisma.radusergroup.create({
+    }
+
+    await tx.pppoeUser.update({
+      where: { id: user.id },
+      data: { syncedToRadius: true, lastSyncAt: new Date() },
+    });
+
+    // â”€â”€â”€ Enqueue external tasks (same transaction) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    const { enqueueTask } = await import('./external-task.service');
+
+    // MikroTik sync — based on connectionType
+    if (routerId) {
+      const router = await tx.router.findUnique({
+        where: { id: routerId },
+        select: { authMode: true },
+      });
+      const { shouldCreate, disabled } = shouldCreatePppSecret(router?.authMode);
+      const mtProfile = await getMikrotikProfileName(profileId);
+      const effectiveConnType = connectionType || 'PPPOE';
+
+      if (effectiveConnType === 'PPPOE' && shouldCreate) {
+        // PPPoE: create PPP secret
+        await enqueueTask(tx, 'pppoe_user', user.id, 'sync_mikrotik_create', {
+          routerId,
+          username,
+          password,
+          profile: mtProfile || undefined,
+          disabled,
+          comment: `Salfanet-${user.id.slice(0, 8)}`,
+        });
+      } else if (effectiveConnType === 'STATIC_IP') {
+        // Static IP: create ARP entry on MikroTik
+        await enqueueTask(tx, 'pppoe_user', user.id, 'sync_mikrotik_arp_create', {
+          routerId,
+          ipAddress: ipAddress || '',
+          macAddress: macAddress || '',
+          comment: `Salfanet-${user.id.slice(0, 8)}`,
+        });
+      } else if (effectiveConnType === 'HOTSPOT') {
+        // Hotspot: create hotspot user on MikroTik
+        await enqueueTask(tx, 'pppoe_user', user.id, 'sync_mikrotik_hotspot_create', {
+          routerId,
+          username,
+          password,
+          profile: mtProfile || undefined,
+          ipAddress: ipAddress || '',
+          disabled,
+          comment: `Salfanet-${user.id.slice(0, 8)}`,
+        });
+      }
+    }
+
+    // FreeRADIUS reload
+    await enqueueTask(tx, 'pppoe_user', user.id, 'reload_radius', {});
+
+    // First invoice (if requested), inside the transaction
+    if (initialInvoiceFollows) {
+      const invoiceId = crypto.randomUUID();
+      const invoiceNumber = generateInvoiceNumber();
+      const company = await tx.company.findFirst({ select: { baseUrl: true } });
+      const baseUrl = company?.baseUrl || 'http://localhost:3000';
+      const paymentToken = randomBytes(32).toString('hex');
+      const paymentLink = `${baseUrl}/pay/${paymentToken}`;
+      await tx.invoice.create({
+        data: {
+          id: invoiceId,
+          invoiceNumber,
+          userId: user.id,
+          amount: firstPeriod.totalAmount,
+          baseAmount: firstPeriod.baseAmount,
+          ...(firstPeriod.taxRate !== null && { taxRate: firstPeriod.taxRate }),
+          // Installation-only invoice (postpaid): due in a week, like an approved registration.
+          dueDate: firstPeriod.serviceDeferred ? new Date(now.getTime() + 7 * 86_400_000) : finalExpiredAt,
+          status: 'PENDING',
+          invoiceType: firstPeriod.serviceDeferred ? 'INSTALLATION' : 'MONTHLY',
+          customerName: resolvedName,
+          customerPhone: resolvedPhone,
+          customerUsername: username,
+          paymentToken,
+          paymentLink,
+          createdAt: new Date(),
+          ...(firstPeriod.serviceDeferred && { notes: 'Biaya instalasi. Tagihan layanan pertama dibuat otomatis bulan depan.' }),
+          ...(firstPeriod.prorated && !firstPeriod.serviceDeferred && {
+            notes: `Prorata ${formatYMD(firstPeriod.activationDate)} s/d ${formatYMD(firstPeriod.periodEndDate)}: ${firstPeriod.days} dari ${firstPeriod.cycleDays} hari${firstPeriod.bundledNextCycle ? ', ditambah 1 siklus penuh' : ''}`,
+          }),
+        },
+      });
+    }
+
+    // The customer hears from us once the service is on. With a first invoice (for the admin only)
+    // that is when it is paid; without one the account is on now.
+    // WhatsApp notification
+    if (!initialInvoiceFollows) await enqueueTask(tx, 'pppoe_user', user.id, 'send_wa', {
+      template: 'admin_create_user',
+      data: {
+        customerName: resolvedName,
+        customerPhone: resolvedPhone,
+        customerId: user.customerId || undefined,
+        username,
+        password,
+        profileName: profile.name,
+        area: areaName,
+        expiredAt: finalExpiredAt,
+      },
+      idempotencyKey: `create_user_${user.id}`,
+    });
+
+    // Email notification
+    if (email && !initialInvoiceFollows) {
+      await enqueueTask(tx, 'pppoe_user', user.id, 'send_email', {
+        template: 'admin_create_user',
+        data: {
+          email,
+          customerName: resolvedName,
+          username,
+          password,
+          profileName: profile.name,
+          area: areaName,
+        },
+        idempotencyKey: `create_user_email_${user.id}`,
+      });
+    }
+      radiusSynced = true;
+    } else if (noPppoeAccount && ipAddress && !pendingApproval) {
+      const nasIdentifier = routerId || null;
+      await tx.radreply.create({
+        data: { username, attribute: 'Framed-IP-Address', op: ':=', value: ipAddress, nas_identifier: nasIdentifier },
+      });
+      await tx.radusergroup.create({
         data: { username, groupname: profile.groupName, priority: 0, nas_identifier: nasIdentifier },
       });
-    } catch (syncError) {
-      console.error('Static IP sync error:', syncError);
     }
-  }
+    return { user, radiusSynced };
+  });
 
   // Activity log
   try {

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/server/auth/config';
+import { requirePermission } from '@/server/middleware/api-auth';
 import { prisma } from '@/server/db/client';
 import net from 'net';
 
@@ -45,10 +44,8 @@ function checkTcpPort(host: string, port: number, timeoutMs = 2000): Promise<boo
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
-    }
+    const authCheck = await requirePermission('network.view');
+    if (!authCheck.authorized) return authCheck.response;
 
     const skipTcpProbe = request.nextUrl.searchParams.get('probe') === 'false';
 

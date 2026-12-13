@@ -197,3 +197,19 @@ test('payroll approval remains an atomic APPROVED-to-PAID transition; duplicate 
   assert.equal((await route.POST({}, {params:Promise.resolve({id:'fixture'})})).status,409);
   assert.equal(audits,1);
 });
+
+
+test('RADIUS connection status rejects users without network.view before database or TCP access', async () => {
+  for (const status of [401,403]) {
+    const route = load('backend/src/app/api/radius/connection-status/route.ts', {
+      'next/server': { NextResponse: reply },
+      '@/server/middleware/api-auth': { requirePermission: async key => {
+        assert.equal(key, 'network.view');
+        return { authorized: false, response: { status } };
+      }},
+      '@/server/db/client': { prisma: new Proxy({}, { get() { throw new Error('unauthorized database access'); } }) },
+      net: { Socket: class { constructor() { throw new Error('unauthorized probe'); } } },
+    });
+    assert.equal((await route.GET({})).status, status);
+  }
+});

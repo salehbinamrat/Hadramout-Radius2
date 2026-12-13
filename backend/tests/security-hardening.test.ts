@@ -123,7 +123,7 @@ describe('Phase 5 — Backend Security Hardening', () => {
   // ─── Admin Route Authentication ──────────────────────────────────────────
   describe('Admin routes — requirePermission instead of getServerSession', () => {
     const weakRoutes = [
-      { path: 'app/api/admin/analytics/route.ts', perm: 'reports.view' },
+      { path: 'app/api/dashboard/analytics/route.ts', perm: 'dashboard.view' },
       { path: 'app/api/admin/activity-logs/route.ts', perm: 'users.view' },
       { path: 'app/api/admin/isolated-users/route.ts', perm: 'customers.view' },
       { path: 'app/api/admin/laporan/route.ts', perm: 'reports.view' },
@@ -289,13 +289,10 @@ describe('Phase 5 — Backend Security Hardening', () => {
     });
 
     it('User without permission cannot access admin analytics', () => {
-      // The route uses requirePermission('reports.view')
-      // If user lacks permission:
-      //   → 403 Forbidden
-      const code = readFile('app/api/admin/analytics/route.ts');
-      expect(code).toContain('requirePermission');
-      expect(code).toContain('reports.view');
-      expect(code).toContain('authorized');
+      const code = readFile('app/api/dashboard/analytics/route.ts');
+      expect(fileExists('app/api/admin/analytics/route.ts')).toBe(false);
+      expect(code).toContain("requirePermission('dashboard.view')");
+      expect(code).toContain('if (!authCheck.authorized) return authCheck.response;');
     });
   });
 
