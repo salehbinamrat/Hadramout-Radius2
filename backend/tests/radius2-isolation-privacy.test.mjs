@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { extractPortalToken } from '../src/server/auth/portal-cookie.ts';
+import { extractPortalToken, isSecureRequest, buildPortalSetCookieHeader } from '../src/server/auth/portal-cookie.ts';
 import { verifiedIsolationOwner } from '../src/lib/isolation-session.ts';
 const now = new Date('2026-12-13T00:00:00Z');
 const valid = {userId:'customer-A', verified:true, expiresAt:new Date(now.getTime()+60000)};
@@ -32,4 +32,30 @@ test('payment QR remains local, HTML placeholders are escaped, admin preview is 
  const page=read('../../frontend/src/app/admin/settings/isolation/templates/page.tsx');
  assert.match(svc,/await QRCode.toDataURL\(paymentLink/);assert.match(svc,/return escape \? escapeHtml\(v\) : v/);
  assert.doesNotMatch(svc+page,/api\.qrserver\.com/);assert.match(page,/sandbox=""/);
+});
+
+// Production cookies must remain Secure behind TLS termination even when the
+// internal request is HTTP. Untrusted proxy headers cannot change that policy.
+test('portal login cookie security is fail-closed in production', () => {
+  const http = {url: 'http://localhost:3001/login', headers: new Headers({'x-forwarded-proto':'http'})};
+  const spoofed = {url: http.url, headers: new Headers({'x-forwarded-proto':'https'})};
+  const https = {url: 'https://radius.example.org/login'};
+  const previous = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'production';
+    assert.equal(isSecureRequest(http), true);
+    for (const role of ['collector', 'technician']) {
+      const cookie = buildPortalSetCookieHeader(role, 'fixture-token', {isProduction: isSecureRequest(http)});
+      assert.match(cookie, /; Secure(?:;|$)/);
+      assert.match(cookie, /; HttpOnly(?:;|$)/);
+      assert.match(cookie, /; SameSite=Lax(?:;|$)/);
+    }
+    process.env.NODE_ENV = 'development';
+    assert.equal(isSecureRequest(spoofed), false);
+    assert.equal(isSecureRequest(http), false);
+    assert.equal(isSecureRequest(https), true);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
 });

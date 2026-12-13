@@ -18,7 +18,9 @@ String? parseHadramoutPairing(String raw) {
     try {
       final data = jsonDecode(text);
       if (data is! Map || data['product'] != hadramoutMobileProduct ||
-          data['apiVersion'] != hadramoutMobileApiVersion || data['origin'] is! String) return null;
+          data['apiVersion'] != hadramoutMobileApiVersion || data['origin'] is! String) {
+        return null;
+      }
       text = data['origin'] as String;
     } catch (_) { return null; }
   }

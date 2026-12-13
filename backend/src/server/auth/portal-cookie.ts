@@ -63,6 +63,15 @@ export function extractPortalToken(
 }
 
 /**
+ * Keep session cookies Secure in production, including behind TLS termination.
+ * Never let a client-provided forwarding header downgrade the cookie policy.
+ * Direct HTTPS is also Secure in development; local HTTP fixtures remain usable.
+ */
+export function isSecureRequest(request: { url: string }): boolean {
+  return process.env.NODE_ENV === 'production' || new URL(request.url).protocol === 'https:';
+}
+
+/**
  * Build a hardened Set-Cookie header value for portal authentication.
  */
 export function buildPortalSetCookieHeader(
