@@ -1,0 +1,86 @@
+server default {
+    listen {
+        type = auth
+        ipaddr = *
+        port = 0
+    }
+
+    listen {
+        type = acct
+        ipaddr = *
+        port = 0
+    }
+
+    authorize {
+        #filter_username # DISABLED - causes realm suffix issues with PPPoE users
+        preprocess
+        chap
+        mschap
+        files
+        #
+        # Load SQL defaults first. The central REST decision is authoritative.
+        # A REST error must never fall through to SQL/PAP as a successful login.
+        sql
+        rest {
+            fail = reject
+            invalid = reject
+        }
+        if (&control:Auth-Type == Reject) {
+            reject
+        }
+        expiration
+        pap
+    }
+
+    authenticate {
+        Auth-Type PAP {
+            pap
+        }
+        Auth-Type CHAP {
+            chap
+        }
+        # IMPORTANT: Use lowercase 'mschap' NOT 'MS-CHAP'
+        # FreeRADIUS 3.x requires lowercase Auth-Type names
+        Auth-Type mschap {
+            mschap
+        }
+    }
+
+    preacct {
+        preprocess
+        acct_unique
+    }
+
+    accounting {
+        sql
+        # REST module: update Redis online-users real-time (non-blocking)
+        # Calls /api/radius/accounting to track Start/Stop/Interim
+        # '-rest' = non-fatal: if the app is not running, accounting still succeeds
+        -rest
+    }
+
+    post-auth {
+        update reply {
+            # Kirim Accounting-Interim-Update setiap 5 menit
+            # MikroTik akan sync sesi ke RADIUS setiap interval ini
+            # Stale session threshold di pppoe-session-sync.ts = 30 menit (6x interval)
+            Acct-Interim-Interval = 300
+        }
+        # All post-auth modules are non-fatal (- prefix) so that RADIUS auth
+        # still succeeds even if IP pool allocation or SQL logging fails.
+        # MikroTik handles IP assignment via profile's address-pool.
+        -sql
+        -sqlippool
+        -cuisql
+        #
+        # REST post-auth: set firstLoginAt, expiresAt, dan buat transaksi keuangan real-time
+        # '-rest' = non-fatal: jika app tidak berjalan, autentikasi tetap berhasil
+        #
+        -rest
+
+        Post-Auth-Type REJECT {
+            sql
+            attr_filter.access_reject
+        }
+    }
+}
