@@ -4,7 +4,7 @@ set -Eeuo pipefail
 umask 077
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(id -u)" != 0 ] || exit 2
 readonly upgrade_scenario="${1:-legacy}"
-case "$upgrade_scenario" in legacy|current-host) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
+case "$upgrade_scenario" in legacy|current-host|independent-reboot) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
 echo "VM upgrade_scenario=$upgrade_scenario"
 tool=$(cd "$(dirname "$0")" && pwd -P)
 dir=$(mktemp -d)
@@ -141,7 +141,11 @@ scp "${ssh_opts[@]}" -P 22227 "$dir/source.bundle" "$remote:source.bundle"
 service_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-service-guest.sh $1"; }
 phase_start=$SECONDS
 echo "CHECK: runtime setup scenario=$upgrade_scenario accelerator=$accel_mode"
-if [ "$upgrade_scenario" = current-host ];then service_guest setup-current;else service_guest setup;fi
+case "$upgrade_scenario" in
+  current-host) service_guest setup-current ;;
+  independent-reboot) service_guest setup-independent ;;
+  legacy) service_guest setup ;;
+esac
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh seed'
 echo "TIMING runtime_setup_seconds=$((SECONDS-phase_start))"
 service_guest arm
@@ -152,6 +156,13 @@ service_guest verify
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING recovered_runtime_total_seconds=$SECONDS"
 echo "PASS: actual app/service recovery after third Debian VM reboot ($fourth)."
+if [ "$upgrade_scenario" = independent-reboot ]; then
+  # Separate recovery qualification. It cannot satisfy full-worker or panel-update evidence.
+  [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ]
+  printf '{"format":"radius2-independent-reboot-v1","baselineCommit":"%s","ciCommit":"%s","bootIds":["%s","%s","%s","%s"],"productionApproved":false,"fullWorkerTested":false,"panelUpdateTested":false}\n' '3cb06bde855b81ae76a30c7da3f6f982a05fa25f' "$candidate" "$first" "$second" "$third" "$fourth" >"$RUNNER_TEMP/radius2-independent-reboot.json"
+  echo 'PASS: independent real runtime and business data recovered after VM reboot; not an upgrade or panel acceptance.'
+  exit 0
+fi
 
 # Exact real main commits, no production release or approval publication.
 phase_start=$SECONDS

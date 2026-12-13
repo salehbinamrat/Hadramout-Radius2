@@ -23,7 +23,7 @@ online(){
   as_app pm2 jlist | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const p=JSON.parse(s);for(const n of ["salfanet-frontend","salfanet-backend","salfanet-cron","salfanet-wa"])if(!p.some(x=>x.name===n&&x.pm2_env.status==="online"))process.exit(1)})'
 }
 health(){
-  if [ "$local_sha" = "c1c75d94aa2f25acd2f2414c9eb381040a3c5414" ];then
+  if [ "$local_sha" = "c1c75d94aa2f25acd2f2414c9eb381040a3c5414" ] || [ "$local_sha" = "3cb06bde855b81ae76a30c7da3f6f982a05fa25f" ];then
     [ "$(git_app -C "$app" rev-parse HEAD)" = "$local_sha" ] &&
     verify_proxy_health "$local_sha" http://127.0.0.1 && online
     return $?
@@ -43,7 +43,7 @@ card(){
   [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_vm_card' AND value='vm-fixture-only'")" = 1 ]
 }
 case "${1:-}" in
-setup|setup-current)
+setup|setup-current|setup-independent)
   [ -f "$private/fixture-meta" ] && [ -f "$private/swap.journal" ] && [ ! -e "$private/runtime-meta" ]
   grep -q '"errorCode":"rollback"' "$state/status.json"
   mapfile -t old <"$private/fixture-meta"
@@ -94,6 +94,7 @@ setup|setup-current)
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
   local_sha=6a8104a611262669222a7cf8bb647d1cf0716038
   if [ "$1" = setup-current ];then local_sha=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;fi
+  if [ "$1" = setup-independent ];then local_sha=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;fi
   git_app -C "$app" cat-file -e "$local_sha^{commit}"
   [[ "$local_sha" =~ ^[a-f0-9]{40}$ ]]
   git_app -C "$app" checkout --detach "$local_sha"

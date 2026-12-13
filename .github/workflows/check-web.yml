@@ -123,6 +123,26 @@ jobs:
           path: ${{ runner.temp }}/hadramout-vm-evidence.json
           if-no-files-found: error
           retention-days: 14
+  debian-independent-reboot-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify independently qualified baseline
+        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh independent-reboot
+      - name: Install isolated virtual machine tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
+      - name: Prove real runtime and business-data recovery after three VM reboots
+        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh independent-reboot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-independent-reboot-evidence
+          path: ${{ runner.temp }}/radius2-independent-reboot.json
+          if-no-files-found: error
+          retention-days: 14
   debian-current-host-panel-lab:
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -265,7 +285,7 @@ jobs:
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
+    needs: [update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-independent-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
     steps:
       - uses: actions/checkout@v4
         with:
