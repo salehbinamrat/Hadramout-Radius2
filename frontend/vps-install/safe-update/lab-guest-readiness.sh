@@ -25,3 +25,24 @@ wait_cloud_init_ready() {
   done
   return 1
 }
+
+# CI-only dispatch. Keep the upgrade scenario independent of QEMU acceleration.
+# The same functions are exercised directly by the inexpensive host regression.
+vm_setup_runtime() {
+  case "$1" in
+    legacy) service_guest setup ;;
+    current-host) service_guest setup-current ;;
+    independent-reboot) service_guest setup-independent ;;
+    *) return 2 ;;
+  esac
+}
+
+vm_run_upgrade_phase() {
+  local scenario=$1 phase=$2
+  case "$scenario" in legacy|current-host) ;; *) return 2 ;; esac
+  case "$phase" in
+    bootstrap) guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh $scenario" ;;
+    panel) guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh $scenario" ;;
+    *) return 2 ;;
+  esac
+}

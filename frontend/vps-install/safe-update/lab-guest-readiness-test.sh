@@ -28,29 +28,40 @@ wait_cloud_init_ready
 [ "$(cat "$d/count")" = 3 ]
 echo 'PASS: new boot identity requires two consecutive successful probes; transient SSH loss resets readiness; cloud-init read-only readiness is retried.'
 
-# Regression: both VM jobs previously reused the scenario variable for QEMU's
-# accelerator and failed after expensive runtime setup. Verify the actual host
-# dispatch lines in both scenarios, with both accelerator values, without booting.
+# Regression: exercise the actual shared dispatch functions, not source-text grep/eval.
 runner="$(dirname "$0")/debian-vm-reboot-test.sh"
 bash -n "$runner"
 bash -n "$(dirname "$0")/debian-vm-full-worker-guest.sh"
 bash -n "$(dirname "$0")/debian-vm-panel-update-guest.sh"
-scenario_header=$(grep -F 'readonly upgrade_scenario=' "$runner")
-setup_dispatch=$(grep -F 'then service_guest setup-current;else service_guest setup;fi' "$runner")
-bootstrap_dispatch=$(grep -F 'guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh' "$runner")
-panel_dispatch=$(grep -F 'guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh' "$runner")
-for scenario in legacy current-host;do
-  for accelerator in tcg kvm;do
-    actual=$(SCENARIO_HEADER="$scenario_header" SETUP_DISPATCH="$setup_dispatch" BOOTSTRAP_DISPATCH="$bootstrap_dispatch" PANEL_DISPATCH="$panel_dispatch" ACCELERATOR="$accelerator" bash -eu -c '
-      set -- "$1";
-      eval "$SCENARIO_HEADER";
-      accel_mode="$ACCELERATOR";
-      service_guest(){ printf "setup=%s\n" "$1"; }
-      guest(){ printf "guest=%s\n" "${1##* }"; }
-      eval "$SETUP_DISPATCH";eval "$BOOTSTRAP_DISPATCH";eval "$PANEL_DISPATCH"
-    ' bash "$scenario" 2>/dev/null) || exit 1
-    expected_setup=setup;[ "$scenario" != current-host ] || expected_setup=setup-current
-    [ "$actual" = "$(printf 'setup=%s\nguest=%s\nguest=%s\n' "$expected_setup" "$scenario" "$scenario")" ]
+service_guest(){ printf 'setup=%s\n' "$1"; }
+guest(){ printf 'guest=%s\n' "$1"; }
+for scenario in legacy current-host independent-reboot; do
+  for accel_mode in tcg kvm; do
+    case "$scenario" in
+      legacy) expected_setup=setup ;;
+      current-host) expected_setup=setup-current ;;
+      independent-reboot) expected_setup=setup-independent ;;
+    esac
+    [ "$(vm_setup_runtime "$scenario")" = "setup=$expected_setup" ]
+    if [ "$scenario" = independent-reboot ]; then
+      for phase in bootstrap panel; do
+        if vm_run_upgrade_phase "$scenario" "$phase" >"$d/dispatch"; then exit 1; fi
+        [ ! -s "$d/dispatch" ]
+      done
+    else
+      [ "$(vm_run_upgrade_phase "$scenario" bootstrap)" = "guest=sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh $scenario" ]
+      [ "$(vm_run_upgrade_phase "$scenario" panel)" = "guest=sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh $scenario" ]
+    fi
   done
 done
-echo 'PASS: legacy/current-host dispatch remains independent of KVM/TCG accelerator.'
+if vm_setup_runtime unknown >"$d/dispatch"; then exit 1; fi
+[ ! -s "$d/dispatch" ]
+if vm_run_upgrade_phase unknown panel >"$d/dispatch"; then exit 1; fi
+[ ! -s "$d/dispatch" ]
+if vm_run_upgrade_phase legacy unknown >"$d/dispatch"; then exit 1; fi
+[ ! -s "$d/dispatch" ]
+# Verify the actual runner calls the shared functions; no alternate dispatch.
+grep -Fx 'vm_setup_runtime "$upgrade_scenario"' "$runner" >/dev/null
+grep -Fx 'vm_run_upgrade_phase "$upgrade_scenario" bootstrap' "$runner" >/dev/null
+grep -Fx 'vm_run_upgrade_phase "$upgrade_scenario" panel' "$runner" >/dev/null
+echo 'PASS: actual three-scenario dispatch independent of KVM/TCG; recovery-only and unknown inputs cannot request upgrades.'

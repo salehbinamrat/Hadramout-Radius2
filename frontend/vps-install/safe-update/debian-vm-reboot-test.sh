@@ -141,11 +141,7 @@ scp "${ssh_opts[@]}" -P 22227 "$dir/source.bundle" "$remote:source.bundle"
 service_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-service-guest.sh $1"; }
 phase_start=$SECONDS
 echo "CHECK: runtime setup scenario=$upgrade_scenario accelerator=$accel_mode"
-case "$upgrade_scenario" in
-  current-host) service_guest setup-current ;;
-  independent-reboot) service_guest setup-independent ;;
-  legacy) service_guest setup ;;
-esac
+vm_setup_runtime "$upgrade_scenario"
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh seed'
 echo "TIMING runtime_setup_seconds=$((SECONDS-phase_start))"
 service_guest arm
@@ -167,13 +163,13 @@ fi
 # Exact real main commits, no production release or approval publication.
 phase_start=$SECONDS
 echo "CHECK: bootstrap scenario=$upgrade_scenario accelerator=$accel_mode"
-guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh $upgrade_scenario"
+vm_run_upgrade_phase "$upgrade_scenario" bootstrap
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING full_worker_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 
 phase_start=$SECONDS
 echo "CHECK: panel update scenario=$upgrade_scenario accelerator=$accel_mode"
-guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh $upgrade_scenario"
+vm_run_upgrade_phase "$upgrade_scenario" panel
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 

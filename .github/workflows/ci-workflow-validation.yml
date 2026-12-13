@@ -36,3 +36,4 @@ jobs:
           bash -n frontend/vps-install/safe-update/legacy-switch-test.sh
           bash -n frontend/vps-install/safe-update/debian-vm-reboot-test.sh
           bash -n frontend/vps-install/safe-update/debian-vm-service-guest.sh
+          bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
