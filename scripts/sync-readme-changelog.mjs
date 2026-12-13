@@ -1,62 +1,54 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-
-const root = process.cwd();
-const changelogPath = resolve(root, 'CHANGELOG.md');
-const readmePath = resolve(root, 'README.md');
+import { pathToFileURL } from 'node:url';
 
 const startMarker = '<!-- AUTO-CHANGELOG:START -->';
 const endMarker = '<!-- AUTO-CHANGELOG:END -->';
-const maxEntries = 5;
+// The imported changelog retains the previous project's history from this
+// version onward. Keep it in CHANGELOG.md but do not present it as Radius2.
+const historicalHeading = '## [5.55.0] - 2026-12-13';
 
-function extractEntries(changelogText) {
-  const rawSections = changelogText
-    .split('\n## [')
-    .slice(1)
-    .map((part) => `## [${part}`)
-    .map((section) => section.split('\n---\n')[0].trim())
-    .filter(Boolean);
-
-  return rawSections.slice(0, maxEntries).map((section) => {
-    const lines = section.split('\n');
-    const header = (lines[0] || '').trim();
-    const body = lines.slice(1).join('\n').trim();
-
-    const headingMatch = header.match(/^## \[([^\]]+)\]\s*[—-]\s*(.+)$/);
-    const heading = headingMatch
-      ? `### v${headingMatch[1]} — ${headingMatch[2]}`
-      : header.replace(/^##\s*/, '### ');
-
-    return `${heading}\n\n${body}`.trim();
+export function renderEntries(changelogText) {
+  const normalized = changelogText.replace(/\r\n/g, '\n');
+  const boundary = normalized.indexOf('\n' + historicalHeading + '\n');
+  const current = boundary < 0 ? normalized : normalized.slice(0, boundary);
+  const sections = current.split(/\n(?=## \[)/).filter(s => s.startsWith('## ['));
+  const entries = sections.slice(0, 5).map(section => {
+    const [header, ...body] = section.split('\n---\n')[0].trim().split('\n');
+    return header.replace(/^## /, '### ') + '\n\n' + body.join('\n').trim();
   });
+  if (!entries.length) throw new Error('No version entries found in CHANGELOG.md');
+  return entries.join('\n\n');
 }
 
-function updateReadme(readmeText, renderedEntries) {
-  const block = `${startMarker}\n\n${renderedEntries}\n\n${endMarker}`;
-  const pattern = new RegExp(`${startMarker}[\\s\\S]*?${endMarker}`);
-
-  if (!pattern.test(readmeText)) {
-    throw new Error('README marker block not found. Add AUTO-CHANGELOG markers first.');
+export function updateReadme(readmeText, renderedEntries) {
+  const start = readmeText.indexOf(startMarker);
+  const end = readmeText.indexOf(endMarker);
+  if (start < 0 || end < start || readmeText.indexOf(startMarker, start + startMarker.length) !== -1 ||
+      readmeText.indexOf(endMarker, end + endMarker.length) !== -1) {
+    throw new Error('README requires exactly one ordered AUTO-CHANGELOG marker pair');
   }
-
-  return readmeText.replace(pattern, block);
+  const eol = readmeText.includes('\r\n') ? '\r\n' : '\n';
+  const block = [startMarker, '', renderedEntries, '', endMarker].join('\n').replace(/\n/g, eol);
+  return readmeText.slice(0, start) + block + readmeText.slice(end + endMarker.length);
 }
 
-// A Windows checkout has CRLF line ends; entries are split on "\n---\n", so normalise first.
-const changelogText = readFileSync(changelogPath, 'utf8').replace(/\r\n/g, '\n');
-const readmeText = readFileSync(readmePath, 'utf8');
-
-const entries = extractEntries(changelogText);
-if (entries.length === 0) {
-  throw new Error('No version entries found in CHANGELOG.md');
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) throw new Error('Usage: sync-readme-changelog.mjs [--check]');
+  const root = process.cwd();
+  const readmePath = resolve(root, 'README.md');
+  const readme = readFileSync(readmePath, 'utf8');
+  const next = updateReadme(readme, renderEntries(readFileSync(resolve(root, 'CHANGELOG.md'), 'utf8')));
+  if (next === readme) {
+    console.log('README.md already up to date');
+  } else if (args[0] === '--check') {
+    console.error('README changelog differs. Run node scripts/sync-readme-changelog.mjs and commit the result through a PR.');
+    process.exitCode = 1;
+  } else {
+    writeFileSync(readmePath, next, 'utf8');
+    console.log('README.md updated from CHANGELOG.md');
+  }
 }
 
-const rendered = entries.join('\n\n');
-const nextReadme = updateReadme(readmeText, rendered);
-
-if (nextReadme !== readmeText) {
-  writeFileSync(readmePath, nextReadme, 'utf8');
-  console.log('README.md updated from CHANGELOG.md');
-} else {
-  console.log('README.md already up to date');
-}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
