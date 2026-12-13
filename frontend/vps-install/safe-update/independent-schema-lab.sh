@@ -18,7 +18,13 @@ test -s "$out/0_init.candidate.sql"
 (cd "$out" && sha256sum 0_init.candidate.sql > SHA256SUMS)
 # Reject destructive SQL in the generated fresh baseline before applying it.
 if grep -Eiq '^[[:space:]]*(DROP|TRUNCATE|DELETE|UPDATE)[[:space:]]' "$out/0_init.candidate.sql"; then exit 1; fi
-sql <"$out/0_init.candidate.sql"
+# Test the actual checked-in migration chain from an empty database.
+baseline=backend/prisma/migrations/0_init/migration.sql
+test -s "$baseline"
+echo "93a0d761b966b7ef0c40b0faedc1bd01edb8592908f5feccd3794a3afbb46b1c  $baseline" | sha256sum -c -
+pnpm --filter @salfanet/backend exec prisma migrate deploy
+pnpm --filter @salfanet/backend exec prisma migrate status
+[ "$(sql -e "SELECT COUNT(*) FROM _prisma_migrations WHERE migration_name IN ('0_init','20261213_p0_central_radius_and_templates') AND finished_at IS NOT NULL AND rolled_back_at IS NULL")" = 2 ]
 diff_schema
 sql <<'SQL'
 INSERT INTO radcheck (username,attribute,op,value) VALUES ('ci_schema_preserve','Cleartext-Password',':=','fixture-only');
@@ -34,11 +40,15 @@ for pass in 1 2; do
   assert_data
   diff_schema
 done
+# Deploy again with live fixture data; no pending migrations may replay destructively.
+pnpm --filter @salfanet/backend exec prisma migrate deploy
+assert_data
+diff_schema
 # Exercise the actual installer schema command, without the destructive flag.
 pnpm --filter @salfanet/backend exec prisma db push --skip-generate
 assert_data
 diff_schema
-printf '%s\n' 'fresh schema, two additive replays, 64-bit accounting preservation, non-destructive db push and schema parity verified; not an upgrade or production approval' >"$out/result.txt"
+printf '%s\n' 'fresh migration deploy/status, repeat deploy, two additive replays, 64-bit accounting preservation, non-destructive db push and schema parity verified; not an upgrade or production approval' >"$out/result.txt"
 # Publish the exact generated SQL as bounded, machine-readable log records so it can
 # be reviewed and committed without transcribing or modifying generated SQL by hand.
 base64 -w 1000 "$out/0_init.candidate.sql" | sed 's/^/SCHEMA_BASELINE_B64:/'

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'node:crypto';
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_ROOT = path.join(ROOT, 'src');
@@ -198,17 +199,24 @@ describe('Phase 8 — Final Production Hardening', () => {
 
   // ─── 8. Migration Baseline ──────────────────────────────────────────────
   describe('Prisma migration baseline', () => {
-    it('only 0_init migration directory exists', () => {
+    it('preserves the independently qualified baseline and additive migration in order', () => {
       const entries = fs.readdirSync(MIGRATIONS_DIR, { withFileTypes: true });
-      const dirs = entries.filter(e => e.isDirectory()).map(e => e.name);
-      expect(dirs).toEqual(['0_init']);
+      const dirs = entries.filter(e => e.isDirectory()).map(e => e.name).sort();
+      expect(dirs.slice(0, 2)).toEqual(['0_init', '20261213_p0_central_radius_and_templates']);
+      for (const dir of dirs) {
+        expect(dir === '0_init' || /^\d{8,14}_[a-z0-9_]+$/.test(dir)).toBe(true);
+        expect(fs.statSync(path.join(MIGRATIONS_DIR, dir, 'migration.sql')).size).toBeGreaterThan(0);
+      }
+      expect(readFile(path.join(MIGRATIONS_DIR, 'migration_lock.toml'))).toContain('provider = "mysql"');
     });
 
-    it('0_init migration.sql exists and is non-empty', () => {
+    it('0_init is the exact MariaDB-qualified SQL, not a fabricated migration', () => {
       const migrationFile = path.join(MIGRATIONS_DIR, '0_init', 'migration.sql');
       expect(fs.existsSync(migrationFile)).toBe(true);
-      const content = readFile(migrationFile);
-      expect(content.length).toBeGreaterThan(1000);
+      const content = fs.readFileSync(migrationFile);
+      expect(createHash('sha256').update(content).digest('hex')).toBe('93a0d761b966b7ef0c40b0faedc1bd01edb8592908f5feccd3794a3afbb46b1c');
+      expect(content.toString('utf8').match(/^CREATE TABLE /gm)).toHaveLength(149);
+      expect(content.toString('utf8')).not.toMatch(/^\s*(DROP|TRUNCATE|DELETE|UPDATE)\s/im);
     });
 
     it('no archive directories inside migrations/', () => {
