@@ -1,0 +1,396 @@
+TAP version 13
+# (node:3564) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:3564) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///mnt/data/work_radius/Hadramout-RADIUS-v1.1.0/frontend/src/lib/server-update-panel-status.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /mnt/data/work_radius/Hadramout-RADIUS-v1.1.0/frontend/package.json.
+# (node:3564) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///mnt/data/work_radius/Hadramout-RADIUS-v1.1.0/backend/src/server/server-update-policy.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /mnt/data/work_radius/Hadramout-RADIUS-v1.1.0/backend/package.json.
+# Subtest: origin allowlist matches independent HTTPS and SSH forms only
+ok 1 - origin allowlist matches independent HTTPS and SSH forms only
+  ---
+  duration_ms: 1.046811
+  type: 'test'
+  ...
+# Subtest: APK repository defaults to Hadramout; foreign overrides are rejected
+ok 2 - APK repository defaults to Hadramout; foreign overrides are rejected
+  ---
+  duration_ms: 0.223804
+  type: 'test'
+  ...
+# Subtest: foreign origin causes no network request
+ok 3 - foreign origin causes no network request
+  ---
+  duration_ms: 0.305345
+  type: 'test'
+  ...
+# Subtest: only a fast-forward main update is advertised
+ok 4 - only a fast-forward main update is advertised
+  ---
+  duration_ms: 0.856929
+  type: 'test'
+  ...
+# Subtest: APK must match exact role and ABI and have a valid version and size
+ok 5 - APK must match exact role and ABI and have a valid version and size
+  ---
+  duration_ms: 0.310343
+  type: 'test'
+  ...
+# Subtest: production call sites use shared policies
+ok 6 - production call sites use shared policies
+  ---
+  duration_ms: 0.523711
+  type: 'test'
+  ...
+# Subtest: server release requires approved main and exact digest
+ok 7 - server release requires approved main and exact digest
+  ---
+  duration_ms: 0.994414
+  type: 'test'
+  ...
+# Subtest: approved history rejects divergence and wrong tree
+ok 8 - approved history rejects divergence and wrong tree
+  ---
+  duration_ms: 0.188631
+  type: 'test'
+  ...
+# Subtest: status never exposes raw log or claims success before verified target
+ok 9 - status never exposes raw log or claims success before verified target
+  ---
+  duration_ms: 0.530812
+  type: 'test'
+  ...
+# Subtest: admin and terminal use one supervisor; no unsafe reset or raw logs
+ok 10 - admin and terminal use one supervisor; no unsafe reset or raw logs
+  ---
+  duration_ms: 0.766714
+  type: 'test'
+  ...
+# Subtest: legacy installer settings are preserved privately and checked again before switch
+ok 11 - legacy installer settings are preserved privately and checked again before switch
+  ---
+  duration_ms: 0.370343
+  type: 'test'
+  ...
+# Subtest: update panel blocks stale, unknown, running and already installed targets
+ok 12 - update panel blocks stale, unknown, running and already installed targets
+  ---
+  duration_ms: 0.345656
+  type: 'test'
+  ...
+# Subtest: worker accepts only unstaged permission drift and panel invalidates old polls
+ok 13 - worker accepts only unstaged permission drift and panel invalidates old polls
+  ---
+  duration_ms: 0.263894
+  type: 'test'
+  ...
+# Subtest: boot recovery retains the journal until post-PM2 health and original commit are verified
+ok 14 - boot recovery retains the journal until post-PM2 health and original commit are verified
+  ---
+  duration_ms: 0.405435
+  type: 'test'
+  ...
+# Subtest: server success and recovered release require actual standard Nginx loopback proxy checks
+ok 15 - server success and recovered release require actual standard Nginx loopback proxy checks
+  ---
+  duration_ms: 0.276713
+  type: 'test'
+  ...
+# Subtest: whole-cgroup failure has a separate recovery unit serialized with requests
+ok 16 - whole-cgroup failure has a separate recovery unit serialized with requests
+  ---
+  duration_ms: 0.378915
+  type: 'test'
+  ...
+# Subtest: update authorization rechecks active account and current role before reads or requests
+ok 17 - update authorization rechecks active account and current role before reads or requests
+  ---
+  duration_ms: 0.257284
+  type: 'test'
+  ...
+# Subtest: current-host release qualification must match installed Node version and isolate source failure stages
+ok 18 - current-host release qualification must match installed Node version and isolate source failure stages
+  ---
+  duration_ms: 1.962909
+  type: 'test'
+  ...
+# Subtest: UP20 refuses unknown installation and keeps historical completion separate
+ok 19 - UP20 refuses unknown installation and keeps historical completion separate
+  ---
+  duration_ms: 0.277634
+  type: 'test'
+  ...
+# Subtest: P0.1-CentralPolicy: Strictly blocks RADIUS vouchers, unassigned vouchers, unknown ownership, User Manager, and RADIUS routers
+ok 20 - P0.1-CentralPolicy: Strictly blocks RADIUS vouchers, unassigned vouchers, unknown ownership, User Manager, and RADIUS routers
+  ---
+  duration_ms: 1.060272
+  type: 'test'
+  ...
+# Subtest: P0.4-QuotaMatrix: Exact 64-bit BigInt & Gigawords for all 14 mandatory sizes (100 MB .. 1 TB + Unlimited)
+ok 21 - P0.4-QuotaMatrix: Exact 64-bit BigInt & Gigawords for all 14 mandatory sizes (100 MB .. 1 TB + Unlimited)
+  ---
+  duration_ms: 0.592985
+  type: 'test'
+  ...
+# Subtest: P0.5-RadacctRetention: 90-day archived usage preserves exact remaining balance before & after cleanup
+ok 22 - P0.5-RadacctRetention: 90-day archived usage preserves exact remaining balance before & after cleanup
+  ---
+  duration_ms: 0.216963
+  type: 'test'
+  ...
+# Subtest: P0.3-VoucherModes: Creation & login normalization preserve all 3 modes (username_only, same, different)
+ok 23 - P0.3-VoucherModes: Creation & login normalization preserve all 3 modes (username_only, same, different)
+  ---
+  duration_ms: 0.26876
+  type: 'test'
+  ...
+# Subtest: P0.7-PortalCookie: extractPortalToken("customer", headers) extracts HttpOnly cookie and Bearer fallback
+ok 24 - P0.7-PortalCookie: extractPortalToken("customer", headers) extracts HttpOnly cookie and Bearer fallback
+  ---
+  duration_ms: 1.404756
+  type: 'test'
+  ...
+# Subtest: P0-Quota: 25 GiB mandatory scenario (10 GiB used -> 15 GiB left -> reconnect -> stale/dup packets -> exhaustion)
+ok 25 - P0-Quota: 25 GiB mandatory scenario (10 GiB used -> 15 GiB left -> reconnect -> stale/dup packets -> exhaustion)
+  ---
+  duration_ms: 3.86101
+  type: 'test'
+  ...
+# Subtest: P0-Quota: >150 GiB (160 GiB) 64-bit Gigawords accuracy without 32-bit overflow
+ok 26 - P0-Quota: >150 GiB (160 GiB) 64-bit Gigawords accuracy without 32-bit overflow
+  ---
+  duration_ms: 0.264114
+  type: 'test'
+  ...
+# Subtest: P0-Auth: Preserves exact separate password (different mode) and enforces distinct expiry reasons
+ok 27 - P0-Auth: Preserves exact separate password (different mode) and enforces distinct expiry reasons
+  ---
+  duration_ms: 0.312396
+  type: 'test'
+  ...
+# Subtest: P0-Guard: Strictly blocks MikroTik local Hotspot user writes for RADIUS routers
+ok 28 - P0-Guard: Strictly blocks MikroTik local Hotspot user writes for RADIUS routers
+  ---
+  duration_ms: 0.547397
+  type: 'test'
+  ...
+# Subtest: P0-Security: Anti-IP-spoofing extraction & bounded rate limiter eviction
+ok 29 - P0-Security: Anti-IP-spoofing extraction & bounded rate limiter eviction
+  ---
+  duration_ms: 0.675198
+  type: 'test'
+  ...
+# Subtest: P0-Security: CORS policy never pairs wildcard origin with credentials
+ok 30 - P0-Security: CORS policy never pairs wildcard origin with credentials
+  ---
+  duration_ms: 0.283584
+  type: 'test'
+  ...
+# Subtest: P0-Regression: Source-level security, FreeRADIUS, and Fiber removal contracts
+ok 31 - P0-Regression: Source-level security, FreeRADIUS, and Fiber removal contracts
+  ---
+  duration_ms: 1.17279
+  type: 'test'
+  ...
+# Subtest: local writes deny absent ownership, missing scope, missing RADIUS classification and RADIUS accounts
+ok 32 - local writes deny absent ownership, missing scope, missing RADIUS classification and RADIUS accounts
+  ---
+  duration_ms: 1.336314
+  type: 'test'
+  ...
+# Subtest: legacy central voucher mutation functions never connect to a router or update data
+ok 33 - legacy central voucher mutation functions never connect to a router or update data
+  ---
+  duration_ms: 26.996215
+  type: 'test'
+  ...
+# Subtest: archive read error propagates instead of silently granting zero historic usage
+ok 34 - archive read error propagates instead of silently granting zero historic usage
+  ---
+  duration_ms: 14.523928
+  type: 'test'
+  ...
+# Subtest: live and archive are read inside one RepeatableRead transaction; retention cannot delete
+ok 35 - live and archive are read inside one RepeatableRead transaction; retention cannot delete
+  ---
+  duration_ms: 11.285426
+  type: 'test'
+  ...
+# Subtest: voucher status rejects arbitrary code both without session and with unrelated PPPoE session
+ok 36 - voucher status rejects arbitrary code both without session and with unrelated PPPoE session
+  ---
+  duration_ms: 10.722106
+  type: 'test'
+  ...
+# Subtest: scoped voucher cannot authenticate if NAS is missing or mismatched
+ok 37 - scoped voucher cannot authenticate if NAS is missing or mismatched
+  ---
+  duration_ms: 0.885431
+  type: 'test'
+  ...
+# Subtest: template selection is per voucher; replacements escape HTML and cannot expand injected placeholders
+ok 38 - template selection is per voucher; replacements escape HTML and cannot expand injected placeholders
+  ---
+  duration_ms: 0.498434
+  type: 'test'
+  ...
+# Subtest: admin and agent print rendering use independent profile templates and local QR dependency; agent scope is passed to database
+ok 39 - admin and agent print rendering use independent profile templates and local QR dependency; agent scope is passed to database
+  ---
+  duration_ms: 47.857247
+  type: 'test'
+  ...
+# Subtest: accounting retries expired vouchers, targets exact active session and refuses ambiguous NAS
+ok 40 - accounting retries expired vouchers, targets exact active session and refuses ambiguous NAS
+  ---
+  duration_ms: 37.670499
+  type: 'test'
+  ...
+# Subtest: P1-LoginModes: Normalizes Arabic-Indic & Persian digits in username only while preserving password verbatim
+ok 41 - P1-LoginModes: Normalizes Arabic-Indic & Persian digits in username only while preserving password verbatim
+  ---
+  duration_ms: 0.765763
+  type: 'test'
+  ...
+# Subtest: P1-NAS-Diagnostics: API success NEVER marks RADIUS as connected when RADIUS auth is untested/down
+ok 42 - P1-NAS-Diagnostics: API success NEVER marks RADIUS as connected when RADIUS auth is untested/down
+  ---
+  duration_ms: 0.659043
+  type: 'test'
+  ...
+# Subtest: P1-XSS: sanitizeHtml strips script tags, event handlers, and javascript: URIs
+ok 43 - P1-XSS: sanitizeHtml strips script tags, event handlers, and javascript: URIs
+  ---
+  duration_ms: 1.290515
+  type: 'test'
+  ...
+# Subtest: P1-Hardening: db/client fatal uncaughtException handling, SQL indexes, CI concurrency, and XSS wiring
+ok 44 - P1-Hardening: db/client fatal uncaughtException handling, SQL indexes, CI concurrency, and XSS wiring
+  ---
+  duration_ms: 0.631672
+  type: 'test'
+  ...
+# Subtest: P2-AuthCookie: Issues HttpOnly SameSite=Lax Secure cookies and supports Cookie-first + Bearer fallback
+ok 45 - P2-AuthCookie: Issues HttpOnly SameSite=Lax Secure cookies and supports Cookie-first + Bearer fallback
+  ---
+  duration_ms: 0.873553
+  type: 'test'
+  ...
+# Subtest: P2-CronAndWg: radacct_retention wired in cron route & vps-wg-peer hardened with execFile
+ok 46 - P2-CronAndWg: radacct_retention wired in cron route & vps-wg-peer hardened with execFile
+  ---
+  duration_ms: 0.522309
+  type: 'test'
+  ...
+# Subtest: Root layout sets Arabic lang="ar" and dir="rtl" by default
+ok 47 - Root layout sets Arabic lang="ar" and dir="rtl" by default
+  ---
+  duration_ms: 1.687868
+  type: 'test'
+  ...
+# Subtest: ClientProviders dynamically syncs html lang and dir with locale
+ok 48 - ClientProviders dynamically syncs html lang and dir with locale
+  ---
+  duration_ms: 0.22107
+  type: 'test'
+  ...
+# Subtest: Global CSS forces LTR direction on technical and English input fields inside RTL pages
+ok 49 - Global CSS forces LTR direction on technical and English input fields inside RTL pages
+  ---
+  duration_ms: 0.498964
+  type: 'test'
+  ...
+# Subtest: latin-input helper preserves English letters and digits while normalizing Arabic-Indic numerals
+ok 50 - latin-input helper preserves English letters and digits while normalizing Arabic-Indic numerals
+  ---
+  duration_ms: 0.203334
+  type: 'test'
+  ...
+# Subtest: Admin voucher creation page uses LTR English inputs and Arabic labels with English examples
+ok 51 - Admin voucher creation page uses LTR English inputs and Arabic labels with English examples
+  ---
+  duration_ms: 0.531313
+  type: 'test'
+  ...
+# Subtest: Backend hotspot voucher service allows English ASCII prefix/batchCode and normalizes Arabic numerals
+ok 52 - Backend hotspot voucher service allows English ASCII prefix/batchCode and normalizes Arabic numerals
+  ---
+  duration_ms: 0.27437
+  type: 'test'
+  ...
+# Subtest: Flutter admin and agent voucher creation screens support Arabic labels and LTR English inputs
+ok 53 - Flutter admin and agent voucher creation screens support Arabic labels and LTR English inputs
+  ---
+  duration_ms: 0.359346
+  type: 'test'
+  ...
+# Subtest: No broken hybrid "لم ada" strings remain in frontend, backend API, or mobile apps
+ok 54 - No broken hybrid "لم ada" strings remain in frontend, backend API, or mobile apps
+  ---
+  duration_ms: 1.05872
+  type: 'test'
+  ...
+# Subtest: Dedicated Flutter Fiber/OLT/GenieACS screens are deleted
+ok 55 - Dedicated Flutter Fiber/OLT/GenieACS screens are deleted
+  ---
+  duration_ms: 0.762498
+  type: 'test'
+  ...
+# Subtest: Flutter Admin and Technician menus contain no Fiber/OLT/ODC/ODP/GenieACS options
+ok 56 - Flutter Admin and Technician menus contain no Fiber/OLT/ODC/ODP/GenieACS options
+  ---
+  duration_ms: 1.679576
+  type: 'test'
+  ...
+# Subtest: Customer and Agent portal login/logout routes wire HttpOnly session cookies
+ok 57 - Customer and Agent portal login/logout routes wire HttpOnly session cookies
+  ---
+  duration_ms: 0.303092
+  type: 'test'
+  ...
+# Subtest: ordinary CI builds do not target a live server or publish
+ok 58 - ordinary CI builds do not target a live server or publish
+  ---
+  duration_ms: 2.382174
+  type: 'test'
+  ...
+# Subtest: foreign upstream, ambiguous and injection-like URLs are refused
+ok 59 - foreign upstream, ambiguous and injection-like URLs are refused
+  ---
+  duration_ms: 0.948425
+  type: 'test'
+  ...
+# Subtest: publication requires explicit main dispatch and a real HTTPS server
+ok 60 - publication requires explicit main dispatch and a real HTTPS server
+  ---
+  duration_ms: 0.241581
+  type: 'test'
+  ...
+# Subtest: all five clients use a reserved non-production fallback and keep configurable server
+ok 61 - all five clients use a reserved non-production fallback and keep configurable server
+  ---
+  duration_ms: 0.724151
+  type: 'test'
+  ...
+# Subtest: APK workflow gates publication after every matrix build and uses validated URL
+ok 62 - APK workflow gates publication after every matrix build and uses validated URL
+  ---
+  duration_ms: 0.279658
+  type: 'test'
+  ...
+# Subtest: every native app adopts shared Arabic locale, RTL identity and unconfigured-server gate
+ok 63 - every native app adopts shared Arabic locale, RTL identity and unconfigured-server gate
+  ---
+  duration_ms: 1.0863
+  type: 'test'
+  ...
+1..63
+# tests 63
+# suites 0
+# pass 63
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 712.21576

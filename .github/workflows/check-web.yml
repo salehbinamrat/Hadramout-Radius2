@@ -1,0 +1,209 @@
+name: Check Web Frontend
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - 'package.json'
+      - 'LICENSE'
+      - 'docs/HADRAMOUT-DEVELOPMENT.md'
+      - 'packages/shared-types/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/check-web.yml'
+
+concurrency:
+  group: check-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test independent update policies
+        run: node --test backend/tests/hadramout-update-source.test.mjs backend/tests/radius2-independence.test.mjs backend/tests/radius2-isolation-privacy.test.mjs
+      - name: Test settlement date and response integrity before build
+        run: node --test frontend/scripts/collector-settlements.test.mjs
+      - name: Test isolated VM SSH readiness before starting the VM
+        run: bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+      - name: Validate read-only host readiness checks
+        run: bash frontend/vps-install/safe-update/host-readiness-test.sh
+  debian-update-lab:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 15
+    steps:
+      - name: Install isolated fixture dependencies
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client util-linux nginx curl nodejs
+      - uses: actions/checkout@v4
+      - name: Verify backup restore and rollback on synthetic Debian fixture
+        run: bash frontend/vps-install/safe-update/debian-fixture-test.sh
+      - name: Verify actual Nginx proxy and fail-closed health checks
+        run: bash frontend/vps-install/safe-update/nginx-fixture-test.sh
+  debian-runtime-lab:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 55
+    steps:
+      - name: Install disposable Debian service dependencies
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Install pinned PM2 for isolated runtime
+        run: npm install --global pm2@6.0.8 --no-audit --no-fund
+      - name: Build candidate, exercise services and rehearse legacy release switching
+        run: bash frontend/vps-install/safe-update/debian-runtime-test.sh
+  systemd-request-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise real systemd request and pre-switch interruption
+        run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash frontend/vps-install/safe-update/systemd-request-test.sh
+  debian-vm-reboot-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install isolated virtual machine tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
+      - name: Verify VM reboot recovery, staged worker and subsequent admin API update
+        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadramout-vm-evidence
+          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+  debian-current-host-panel-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install isolated virtual machine tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
+      - name: Qualify screenshot baseline to exact newer main via real authenticated panel
+        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh current-host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadramout-current-host-vm-evidence
+          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+  update-panel-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test actual update panel in Chromium with isolated API responses
+        run: bash frontend/scripts/test-update-panel-browser.sh
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check display branding and portable voucher design validation
+        run: node --test frontend/scripts/check-hadramout-branding.mjs frontend/scripts/voucher-design-file.test.mjs
+      - uses: pnpm/action-setup@v4
+      - name: Install frontend and shared types dependencies
+        run: pnpm --filter @salfanet/frontend... --filter @salfanet/shared-types... install --frozen-lockfile
+      - name: Parse frontend TS and TSX before production build
+        run: node frontend/scripts/check-source-syntax.mjs
+      - run: pnpm --filter @salfanet/shared-types build
+      - name: Typecheck frontend
+        run: pnpm --filter @salfanet/frontend typecheck
+      - name: Build frontend
+        run: NEXTAUTH_SECRET="$(openssl rand -hex 32)" pnpm --filter @salfanet/frontend build
+  backend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/hadramout_ci
+      NEXTAUTH_SECRET: ci-only-placeholder-not-for-production
+      CRON_SECRET: ci-only-placeholder-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Install backend dependencies
+        run: pnpm --filter @salfanet/backend... install --frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm --filter @salfanet/backend exec prisma generate
+      - name: Test Starlink diagnostics and voucher JSON contracts
+        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts tests/radtest-response.test.ts tests/session-export-policy.test.ts tests/cron-secret.test.ts tests/timezone.test.ts
+      - name: Run central RADIUS security and behavioral regressions from repository root
+        run: node --test backend/tests/p0-hardening-suite.test.mjs backend/tests/p0-behavioral-radius-and-vouchers.test.mjs backend/tests/p1-hardening-suite.test.mjs backend/tests/p2-hardening-suite.test.mjs backend/tests/p3-arabic-and-latin-inputs.test.mjs backend/tests/p4-mobile-fiber-and-portal-cookies.test.mjs backend/tests/p0-stabilization.test.mjs backend/tests/mobile-connection-security.test.mjs
+      - name: Typecheck backend
+        run: pnpm --filter @salfanet/backend typecheck
+      - name: Build backend
+        run: pnpm --filter @salfanet/backend build
+
+  release-candidate-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hadramout-vm-evidence
+          path: evidence
+      - name: Verify exact accepted main candidate and produce non-approval report
+        run: node frontend/scripts/verify-release-candidate-evidence.mjs evidence/hadramout-vm-evidence.json evidence/release-candidate-report.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: hadramout-current-host-vm-evidence
+          path: current-evidence
+      - name: Verify screenshot baseline and exact newer main candidate
+        run: node frontend/scripts/verify-release-candidate-evidence.mjs current-evidence/hadramout-vm-evidence.json evidence/current-host-report.json current-host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadramout-release-candidate-report
+          path: |
+            evidence/release-candidate-report.json
+            evidence/current-host-report.json
+          if-no-files-found: error
+          retention-days: 30

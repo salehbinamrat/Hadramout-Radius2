@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: ordinary CI builds do not target a live server or publish
+ok 1 - ordinary CI builds do not target a live server or publish
+  ---
+  duration_ms: 2.714356
+  type: 'test'
+  ...
+# Subtest: foreign upstream, ambiguous and injection-like URLs are refused
+ok 2 - foreign upstream, ambiguous and injection-like URLs are refused
+  ---
+  duration_ms: 0.451067
+  type: 'test'
+  ...
+# Subtest: publication requires explicit main dispatch and a real HTTPS server
+ok 3 - publication requires explicit main dispatch and a real HTTPS server
+  ---
+  duration_ms: 0.53916
+  type: 'test'
+  ...
+# Subtest: all five clients use a reserved non-production fallback and keep configurable server
+ok 4 - all five clients use a reserved non-production fallback and keep configurable server
+  ---
+  duration_ms: 2.074255
+  type: 'test'
+  ...
+# Subtest: APK workflow gates publication after every matrix build and uses validated URL
+ok 5 - APK workflow gates publication after every matrix build and uses validated URL
+  ---
+  duration_ms: 0.607271
+  type: 'test'
+  ...
+# Subtest: every native app adopts shared Arabic locale, RTL identity and unconfigured-server gate
+ok 6 - every native app adopts shared Arabic locale, RTL identity and unconfigured-server gate
+  ---
+  duration_ms: 7.764279
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 102.140599

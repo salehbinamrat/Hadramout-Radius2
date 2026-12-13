@@ -1,0 +1,708 @@
+TAP version 13
+# (node:7516) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:7516) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///mnt/data/radius2-work/Hadramout-RADIUS-v1.1.0/frontend/src/lib/apk-build-status.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /mnt/data/radius2-work/Hadramout-RADIUS-v1.1.0/frontend/package.json.
+# (node:7516) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///mnt/data/radius2-work/Hadramout-RADIUS-v1.1.0/backend/src/lib/hotspot-speed.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /mnt/data/radius2-work/Hadramout-RADIUS-v1.1.0/backend/package.json.
+# [RateLimiter] Starting batch send: 2 messages in 1 batches
+# [RateLimiter] Config: 2 msg/batch, 0ms delay between batches
+# [RateLimiter] Batch 1/1: Processing 2 messages
+# [RateLimiter] ✅ Sent 2/2: 967712345678
+# [RateLimiter] ✅ Completed: 1 sent, 1 failed out of 2
+# [RateLimiter] ❌ Failed 1/2: 967712345678 test failure
+# Subtest: Branding: frontend/src/app/layout.tsx — displayCompanyName(company?.name)
+ok 1 - Branding: frontend/src/app/layout.tsx — displayCompanyName(company?.name)
+  ---
+  duration_ms: 1.390383
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/admin/layout.tsx — displayCompanyName(company?.name)
+ok 2 - Branding: frontend/src/app/admin/layout.tsx — displayCompanyName(company?.name)
+  ---
+  duration_ms: 0.169203
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/agent/layout.tsx — company?.name || 'حضرموت رايدوس'
+ok 3 - Branding: frontend/src/app/agent/layout.tsx — company?.name || 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.453359
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/customer/layout.tsx — company?.name || 'حضرموت رايدوس'
+ok 4 - Branding: frontend/src/app/customer/layout.tsx — company?.name || 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.145448
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/collector/layout.tsx — company?.name || 'حضرموت رايدوس'
+ok 5 - Branding: frontend/src/app/collector/layout.tsx — company?.name || 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.177676
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/technician/layout.tsx — company?.name || 'حضرموت رايدوس'
+ok 6 - Branding: frontend/src/app/technician/layout.tsx — company?.name || 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.09352
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/admin/login/page.tsx — useState(HADRAMOUT_NAME)
+ok 7 - Branding: frontend/src/app/admin/login/page.tsx — useState(HADRAMOUT_NAME)
+  ---
+  duration_ms: 0.459959
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/customer/login/page.tsx — useState('حضرموت رايدوس')
+ok 8 - Branding: frontend/src/app/customer/login/page.tsx — useState('حضرموت رايدوس')
+  ---
+  duration_ms: 0.152147
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/collector/login/page.tsx — useState('حضرموت رايدوس')
+ok 9 - Branding: frontend/src/app/collector/login/page.tsx — useState('حضرموت رايدوس')
+  ---
+  duration_ms: 0.589523
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/technician/login/page.tsx — useState('حضرموت رايدوس')
+ok 10 - Branding: frontend/src/app/technician/login/page.tsx — useState('حضرموت رايدوس')
+  ---
+  duration_ms: 0.556964
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/lib/manifest.ts — const FALLBACK_NAME = 'حضرموت رايدوس'
+ok 11 - Branding: frontend/src/lib/manifest.ts — const FALLBACK_NAME = 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.218257
+  type: 'test'
+  ...
+# Subtest: Branding: frontend/src/app/manifest.json/route.ts — short_name: 'حضرموت رايدوس'
+ok 12 - Branding: frontend/src/app/manifest.json/route.ts — short_name: 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.088032
+  type: 'test'
+  ...
+# Subtest: Branding: backend/prisma/seeds/seed-company.ts — poweredBy: 'حضرموت رايدوس'
+ok 13 - Branding: backend/prisma/seeds/seed-company.ts — poweredBy: 'حضرموت رايدوس'
+  ---
+  duration_ms: 0.078919
+  type: 'test'
+  ...
+# Subtest: Branding: backend/prisma/seeds/seed-company.ts — name: 'حضرموت رايدوس - Local Dev'
+ok 14 - Branding: backend/prisma/seeds/seed-company.ts — name: 'حضرموت رايدوس - Local Dev'
+  ---
+  duration_ms: 0.068313
+  type: 'test'
+  ...
+# Subtest: Branding: package.json — Hadramout RADIUS — ISP/RADIUS
+ok 15 - Branding: package.json — Hadramout RADIUS — ISP/RADIUS
+  ---
+  duration_ms: 0.26714
+  type: 'test'
+  ...
+# Subtest: Keep workspace identifiers and upstream copyright
+ok 16 - Keep workspace identifiers and upstream copyright
+  ---
+  duration_ms: 0.592367
+  type: 'test'
+  ...
+# Subtest: Preserve existing behavior: frontend/src/lib/manifest.ts — const companyName = company?.name || FALLBACK_NAME;
+ok 17 - Preserve existing behavior: frontend/src/lib/manifest.ts — const companyName = company?.name || FALLBACK_NAME;
+  ---
+  duration_ms: 0.111266
+  type: 'test'
+  ...
+# Subtest: Preserve existing behavior: frontend/src/lib/manifest.ts — start_url: config.start_url
+ok 18 - Preserve existing behavior: frontend/src/lib/manifest.ts — start_url: config.start_url
+  ---
+  duration_ms: 0.070926
+  type: 'test'
+  ...
+# Subtest: Preserve existing behavior: frontend/src/lib/manifest.ts — scope: config.scope
+ok 19 - Preserve existing behavior: frontend/src/lib/manifest.ts — scope: config.scope
+  ---
+  duration_ms: 0.079138
+  type: 'test'
+  ...
+# Subtest: Preserve existing behavior: frontend/src/app/manifest.json/route.ts — start_url: '/customer'
+ok 20 - Preserve existing behavior: frontend/src/app/manifest.json/route.ts — start_url: '/customer'
+  ---
+  duration_ms: 0.06665
+  type: 'test'
+  ...
+# Subtest: Preserve existing behavior: frontend/src/app/manifest.json/route.ts — scope: '/'
+ok 21 - Preserve existing behavior: frontend/src/app/manifest.json/route.ts — scope: '/'
+  ---
+  duration_ms: 0.064015
+  type: 'test'
+  ...
+# Subtest: Preserve existing behavior: frontend/src/app/layout.tsx — manifest: "/manifest.json"
+ok 22 - Preserve existing behavior: frontend/src/app/layout.tsx — manifest: "/manifest.json"
+  ---
+  duration_ms: 0.08709
+  type: 'test'
+  ...
+# Subtest: Root and collector share bundled licensed typography without Google font compilation
+ok 23 - Root and collector share bundled licensed typography without Google font compilation
+  ---
+  duration_ms: 2.112073
+  type: 'test'
+  ...
+# Subtest: Updater uses independent release source and main; shell syntax is valid
+ok 24 - Updater uses independent release source and main; shell syntax is valid
+  ---
+  duration_ms: 6.681176
+  type: 'test'
+  ...
+# Subtest: Supervisor origin guard: upstream
+ok 25 - Supervisor origin guard: upstream
+  ---
+  duration_ms: 12.914281
+  type: 'test'
+  ...
+# Subtest: Supervisor origin guard: lookalike
+ok 26 - Supervisor origin guard: lookalike
+  ---
+  duration_ms: 10.160276
+  type: 'test'
+  ...
+# Subtest: Supervisor origin guard: multiple origins
+ok 27 - Supervisor origin guard: multiple origins
+  ---
+  duration_ms: 13.756513
+  type: 'test'
+  ...
+# Subtest: Supervisor origin guard: missing origin
+ok 28 - Supervisor origin guard: missing origin
+  ---
+  duration_ms: 8.725067
+  type: 'test'
+  ...
+# Subtest: Supervisor origin guard: approved HTTPS
+ok 29 - Supervisor origin guard: approved HTTPS
+  ---
+  duration_ms: 11.148747
+  type: 'test'
+  ...
+# Subtest: Supervisor origin guard: approved SSH
+ok 30 - Supervisor origin guard: approved SSH
+  ---
+  duration_ms: 11.922906
+  type: 'test'
+  ...
+# Subtest: Legacy terminal options cannot bypass the approved request or backup
+ok 31 - Legacy terminal options cannot bypass the approved request or backup
+  ---
+  duration_ms: 15.795055
+  type: 'test'
+  ...
+# Subtest: Arabic dictionary covers every original key and preserves placeholders
+ok 32 - Arabic dictionary covers every original key and preserves placeholders
+  ---
+  duration_ms: 49.792162
+  type: 'test'
+  ...
+# Subtest: Web sign-in screens display Arabic authentication copy
+ok 33 - Web sign-in screens display Arabic authentication copy
+  ---
+  duration_ms: 0.902051
+  type: 'test'
+  ...
+# Subtest: Shared portal navigation and search expose Arabic display labels
+ok 34 - Shared portal navigation and search expose Arabic display labels
+  ---
+  duration_ms: 1.196482
+  type: 'test'
+  ...
+# Subtest: Arabic notification controls, push explanations and install copy
+ok 35 - Arabic notification controls, push explanations and install copy
+  ---
+  duration_ms: 1.164093
+  type: 'test'
+  ...
+# Subtest: Arabic shared dialogs, pagination and error states retain display copy
+ok 36 - Arabic shared dialogs, pagination and error states retain display copy
+  ---
+  duration_ms: 1.225225
+  type: 'test'
+  ...
+# Subtest: Arabic recovery pages and first-time setup guide retain translated copy
+ok 37 - Arabic recovery pages and first-time setup guide retain translated copy
+  ---
+  duration_ms: 2.47062
+  type: 'test'
+  ...
+# Subtest: Guide reference sections use Arabic and retain troubleshooting routes
+ok 38 - Guide reference sections use Arabic and retain troubleshooting routes
+  ---
+  duration_ms: 1.117303
+  type: 'test'
+  ...
+# Subtest: Arabic dashboard and PPPoE page guides retain their structure and links
+ok 39 - Arabic dashboard and PPPoE page guides retain their structure and links
+  ---
+  duration_ms: 1.503161
+  type: 'test'
+  ...
+# Subtest: Arabic registration, hotspot, agent and isolation guides preserve structure
+ok 40 - Arabic registration, hotspot, agent and isolation guides preserve structure
+  ---
+  duration_ms: 1.247999
+  type: 'test'
+  ...
+# Subtest: Arabic billing and accounting guides preserve structure and financial terminology
+ok 41 - Arabic billing and accounting guides preserve structure and financial terminology
+  ---
+  duration_ms: 1.194118
+  type: 'test'
+  ...
+# Subtest: Arabic network, OLT and FreeRADIUS guides preserve structure and diagnostic identifiers
+ok 42 - Arabic network, OLT and FreeRADIUS guides preserve structure and diagnostic identifiers
+  ---
+  duration_ms: 1.852665
+  type: 'test'
+  ...
+# Subtest: Arabic GenieACS page guides retain structure and protocol identifiers
+ok 43 - Arabic GenieACS page guides retain structure and protocol identifiers
+  ---
+  duration_ms: 1.193358
+  type: 'test'
+  ...
+# Subtest: Arabic fiber infrastructure guides preserve structure and equipment identifiers
+ok 44 - Arabic fiber infrastructure guides preserve structure and equipment identifiers
+  ---
+  duration_ms: 1.432625
+  type: 'test'
+  ...
+# Subtest: Arabic management and employee guides preserve structure and privacy warnings
+ok 45 - Arabic management and employee guides preserve structure and privacy warnings
+  ---
+  duration_ms: 1.598244
+  type: 'test'
+  ...
+# Subtest: Arabic settings and notification guides preserve structure and technical identifiers
+ok 46 - Arabic settings and notification guides preserve structure and technical identifiers
+  ---
+  duration_ms: 1.713286
+  type: 'test'
+  ...
+# Subtest: Arabic customer account, speed test, suspend and ticket pages retain user-facing copy
+ok 47 - Arabic customer account, speed test, suspend and ticket pages retain user-facing copy
+  ---
+  duration_ms: 0.844125
+  type: 'test'
+  ...
+# Subtest: Arabic ticket composer and attachments preserve upload and internal-note semantics
+ok 48 - Arabic ticket composer and attachments preserve upload and internal-note semantics
+  ---
+  duration_ms: 0.822993
+  type: 'test'
+  ...
+# Subtest: Arabic customer WiFi and referrals preserve validation and financial identifiers
+ok 49 - Arabic customer WiFi and referrals preserve validation and financial identifiers
+  ---
+  duration_ms: 0.710764
+  type: 'test'
+  ...
+# Subtest: Arabic customer billing pages preserve payment states, forms and print actions
+ok 50 - Arabic customer billing pages preserve payment states, forms and print actions
+  ---
+  duration_ms: 1.452315
+  type: 'test'
+  ...
+# Subtest: company WhatsApp contact requires explicit international format and rejects the inherited placeholder
+ok 51 - company WhatsApp contact requires explicit international format and rejects the inherited placeholder
+  ---
+  duration_ms: 0.282724
+  type: 'test'
+  ...
+# Subtest: direct topup uses configured company contact and preserves manual fallback
+ok 52 - direct topup uses configured company contact and preserves manual fallback
+  ---
+  duration_ms: 0.168413
+  type: 'test'
+  ...
+# Subtest: Arabic customer dashboard and navigation preserve route and payment identifiers
+ok 53 - Arabic customer dashboard and navigation preserve route and payment identifiers
+  ---
+  duration_ms: 0.956823
+  type: 'test'
+  ...
+# Subtest: Arabic agent dashboard preserves voucher generation and deposit contracts
+ok 54 - Arabic agent dashboard preserves voucher generation and deposit contracts
+  ---
+  duration_ms: 0.919597
+  type: 'test'
+  ...
+# Subtest: agent company contact never assumes country or accepts a placeholder
+ok 55 - agent company contact never assumes country or accepts a placeholder
+  ---
+  duration_ms: 0.192829
+  type: 'test'
+  ...
+# Subtest: voucher WhatsApp recipient preserves international entry and blocks malformed URL components
+ok 56 - voucher WhatsApp recipient preserves international entry and blocks malformed URL components
+  ---
+  duration_ms: 0.429333
+  type: 'test'
+  ...
+# Subtest: Arabic agent voucher labels preserve operational identifiers and selected voucher contents
+ok 57 - Arabic agent voucher labels preserve operational identifiers and selected voucher contents
+  ---
+  duration_ms: 0.25368
+  type: 'test'
+  ...
+# Subtest: thermal voucher print supports Arabic RTL, both widths, literal codes and escaped customer data
+ok 58 - thermal voucher print supports Arabic RTL, both widths, literal codes and escaped customer data
+  ---
+  duration_ms: 12.758017
+  type: 'test'
+  ...
+# Subtest: Arabic agent support preserves ticket contracts, GPS consent and closed reply protection
+ok 59 - Arabic agent support preserves ticket contracts, GPS consent and closed reply protection
+  ---
+  duration_ms: 0.497095
+  type: 'test'
+  ...
+# Subtest: agent tickets distinguishes fetch failure from empty results and ignores stale fetches
+ok 60 - agent tickets distinguishes fetch failure from empty results and ignores stale fetches
+  ---
+  duration_ms: 0.308472
+  type: 'test'
+  ...
+# Subtest: backend voucher WhatsApp validates recipient and payload without guessing country
+ok 61 - backend voucher WhatsApp validates recipient and payload without guessing country
+  ---
+  duration_ms: 0.70814
+  type: 'test'
+  ...
+# Subtest: voucher backend keeps admin permission and uses explicit international delivery across adapters
+ok 62 - voucher backend keeps admin permission and uses explicit international delivery across adapters
+  ---
+  duration_ms: 0.657925
+  type: 'test'
+  ...
+# Subtest: manual WhatsApp send validates a single international recipient and preserves message text
+ok 63 - manual WhatsApp send validates a single international recipient and preserves message text
+  ---
+  duration_ms: 0.158297
+  type: 'test'
+  ...
+# Subtest: manual WhatsApp and provider test preserve permissions, rate limit and explicit international delivery
+ok 64 - manual WhatsApp and provider test preserve permissions, rate limit and explicit international delivery
+  ---
+  duration_ms: 0.644024
+  type: 'test'
+  ...
+# Subtest: stored broadcast phones require explicit country code, never infer from ambiguous digits
+ok 65 - stored broadcast phones require explicit country code, never infer from ambiguous digits
+  ---
+  duration_ms: 0.136064
+  type: 'test'
+  ...
+# Subtest: rate limiter correlates duplicate phone results with distinct invoice identities
+ok 66 - rate limiter correlates duplicate phone results with distinct invoice identities
+  ---
+  duration_ms: 1.369581
+  type: 'test'
+  ...
+# Subtest: broadcast routes retain permission and record invalid recipients and per-record results
+ok 67 - broadcast routes retain permission and record invalid recipients and per-record results
+  ---
+  duration_ms: 0.669853
+  type: 'test'
+  ...
+# Subtest: technician customer WhatsApp requires an explicit international prefix
+ok 68 - technician customer WhatsApp requires an explicit international prefix
+  ---
+  duration_ms: 0.222954
+  type: 'test'
+  ...
+# Subtest: technician ticket UI keeps latest list and isolates active ticket thread and claim result
+ok 69 - technician ticket UI keeps latest list and isolates active ticket thread and claim result
+  ---
+  duration_ms: 0.700209
+  type: 'test'
+  ...
+# Subtest: technician claim denies terminal, foreign assignment and invalid dispatch and is idempotent for owner
+ok 70 - technician claim denies terminal, foreign assignment and invalid dispatch and is idempotent for owner
+  ---
+  duration_ms: 0.408792
+  type: 'test'
+  ...
+# Subtest: conditional claim permits a single winner and a single history message even with concurrent snapshots
+ok 71 - conditional claim permits a single winner and a single history message even with concurrent snapshots
+  ---
+  duration_ms: 0.319479
+  type: 'test'
+  ...
+# Subtest: technician API keeps transaction boundaries and authorization for claims and replies
+ok 72 - technician API keeps transaction boundaries and authorization for claims and replies
+  ---
+  duration_ms: 0.402343
+  type: 'test'
+  ...
+# Subtest: technician read scope rejects malformed dispatch and foreign or admin assignments
+ok 73 - technician read scope rejects malformed dispatch and foreign or admin assignments
+  ---
+  duration_ms: 0.199328
+  type: 'test'
+  ...
+# Subtest: denied technician thread never invokes message reader; allowed empty thread is distinct from denial
+ok 74 - denied technician thread never invokes message reader; allowed empty thread is distinct from denial
+  ---
+  duration_ms: 0.255373
+  type: 'test'
+  ...
+# Subtest: technician read API uses a consistent snapshot and UI clears revoked threads
+ok 75 - technician read API uses a consistent snapshot and UI clears revoked threads
+  ---
+  duration_ms: 0.3202
+  type: 'test'
+  ...
+# Subtest: monitor request gate prevents overlapping polls and stale foreground results
+ok 76 - monitor request gate prevents overlapping polls and stale foreground results
+  ---
+  duration_ms: 0.240491
+  type: 'test'
+  ...
+# Subtest: technician monitoring preserves polling intervals and displays failed refresh separately
+ok 77 - technician monitoring preserves polling intervals and displays failed refresh separately
+  ---
+  duration_ms: 0.692237
+  type: 'test'
+  ...
+# Subtest: customer map rejects nonfinite and out-of-range coordinates without losing valid zero
+ok 78 - customer map rejects nonfinite and out-of-range coordinates without losing valid zero
+  ---
+  duration_ms: 0.162804
+  type: 'test'
+  ...
+# Subtest: technician customer list and map use current requests, valid coordinates and explicit truncation
+ok 79 - technician customer list and map use current requests, valid coordinates and explicit truncation
+  ---
+  duration_ms: 0.582963
+  type: 'test'
+  ...
+# Subtest: detail coordinates support legacy decimals without unsafe coercion
+ok 80 - detail coordinates support legacy decimals without unsafe coercion
+  ---
+  duration_ms: 0.472197
+  type: 'test'
+  ...
+# Subtest: field customer chat link preserves international number and encodes draft
+ok 81 - field customer chat link preserves international number and encodes draft
+  ---
+  duration_ms: 0.132728
+  type: 'test'
+  ...
+# Subtest: customer detail isolates pending location and validates GPS and manual saves
+ok 82 - customer detail isolates pending location and validates GPS and manual saves
+  ---
+  duration_ms: 0.304696
+  type: 'test'
+  ...
+# Subtest: monitor counters reject missing, nonfinite, negative and noninteger values without confusing zero with failure
+ok 83 - monitor counters reject missing, nonfinite, negative and noninteger values without confusing zero with failure
+  ---
+  duration_ms: 0.186128
+  type: 'test'
+  ...
+# Subtest: technician general monitor displays freshness and existing limits without replacing connection semantics
+ok 84 - technician general monitor displays freshness and existing limits without replacing connection semantics
+  ---
+  duration_ms: 0.600489
+  type: 'test'
+  ...
+# Subtest: removed GenieACS device client and technician screens stay absent
+ok 85 - removed GenieACS device client and technician screens stay absent
+  ---
+  duration_ms: 0.143966
+  type: 'test'
+  ...
+# Subtest: ONT task action input preserves collector cancellation reason and rejects malformed types
+ok 86 - ONT task action input preserves collector cancellation reason and rejects malformed types
+  ---
+  duration_ms: 0.191657
+  type: 'test'
+  ...
+# Subtest: ONT conditional transition permits a single winner and rejects a changed assignment
+ok 87 - ONT conditional transition permits a single winner and rejects a changed assignment
+  ---
+  duration_ms: 0.308713
+  type: 'test'
+  ...
+# Subtest: removed ONT task routes are not exposed in no-fiber build
+ok 88 - removed ONT task routes are not exposed in no-fiber build
+  ---
+  duration_ms: 0.18047
+  type: 'test'
+  ...
+# Subtest: hotspot three modes use existing same and different voucher credentials without bypass
+ok 89 - hotspot three modes use existing same and different voucher credentials without bypass
+  ---
+  duration_ms: 1.077193
+  type: 'test'
+  ...
+# Subtest: RouterOS hotspot export includes selected mode, CHAP and safe transport, two themes and no external assets
+ok 90 - RouterOS hotspot export includes selected mode, CHAP and safe transport, two themes and no external assets
+  ---
+  duration_ms: 1.781117
+  type: 'test'
+  ...
+# Subtest: display branding replaces only upstream defaults and preserves customer company identity
+ok 91 - display branding replaces only upstream defaults and preserves customer company identity
+  ---
+  duration_ms: 4.363826
+  type: 'test'
+  ...
+# Subtest: admin screen regression: Arabic branding and theme while preserving authentication and dashboard permissions
+ok 92 - admin screen regression: Arabic branding and theme while preserving authentication and dashboard permissions
+  ---
+  duration_ms: 0.715041
+  type: 'test'
+  ...
+# Subtest: APK center has five unique roles and blocks unsafe build attempts
+ok 93 - APK center has five unique roles and blocks unsafe build attempts
+  ---
+  duration_ms: 0.154652
+  type: 'test'
+  ...
+# Subtest: APK center resumes server builds, distinguishes errors and retains all original endpoints
+ok 94 - APK center resumes server builds, distinguishes errors and retains all original endpoints
+  ---
+  duration_ms: 0.556143
+  type: 'test'
+  ...
+# Subtest: collector dashboard validates requested period and scope before rendering financial figures
+ok 95 - collector dashboard validates requested period and scope before rendering financial figures
+  ---
+  duration_ms: 48.303352
+  type: 'test'
+  ...
+# Subtest: explicit open speed removes rate attributes and clears RouterOS limit without changing other replies
+ok 96 - explicit open speed removes rate attributes and clears RouterOS limit without changing other replies
+  ---
+  duration_ms: 0.33399
+  type: 'test'
+  ...
+# Subtest: hotspot rate policy is wired through profile save, existing vouchers, bulk creation and router updates
+ok 97 - hotspot rate policy is wired through profile save, existing vouchers, bulk creation and router updates
+  ---
+  duration_ms: 0.833629
+  type: 'test'
+  ...
+# Subtest: collector history and proofs retain API meanings and reject stale or malformed data
+ok 98 - collector history and proofs retain API meanings and reject stale or malformed data
+  ---
+  duration_ms: 3.759761
+  type: 'test'
+  ...
+# Subtest: collector settlements validate exact date and period without recalculating amounts
+ok 99 - collector settlements validate exact date and period without recalculating amounts
+  ---
+  duration_ms: 5.738945
+  type: 'test'
+  ...
+# Subtest: collector settlement API rejects malformed, repeated and reversed dates before querying
+ok 100 - collector settlement API rejects malformed, repeated and reversed dates before querying
+  ---
+  duration_ms: 2.382467
+  type: 'test'
+  ...
+# Subtest: Suwayri default tracking location, Arabic admin labels and compatible voucher generation mode
+ok 101 - Suwayri default tracking location, Arabic admin labels and compatible voucher generation mode
+  ---
+  duration_ms: 3.16553
+  type: 'test'
+  ...
+# Subtest: visual voucher editor physical geometry and bounded local image preview
+ok 102 - visual voucher editor physical geometry and bounded local image preview
+  ---
+  duration_ms: 11.106584
+  type: 'test'
+  ...
+# Subtest: visual voucher preview reflects three login modes without modifying existing templates
+ok 103 - visual voucher preview reflects three login modes without modifying existing templates
+  ---
+  duration_ms: 0.399659
+  type: 'test'
+  ...
+# Subtest: reference hotspot pages keep existing actions and expose mobile table/card views
+ok 104 - reference hotspot pages keep existing actions and expose mobile table/card views
+  ---
+  duration_ms: 1.290643
+  type: 'test'
+  ...
+# Subtest: reference layout uses real card statistics and primary package columns in matching order
+ok 105 - reference layout uses real card statistics and primary package columns in matching order
+  ---
+  duration_ms: 0.796042
+  type: 'test'
+  ...
+# Subtest: admin payment proofs validate the exact filter and employee page retains roles
+ok 106 - admin payment proofs validate the exact filter and employee page retains roles
+  ---
+  duration_ms: 3.53232
+  type: 'test'
+  ...
+# Subtest: agent report preserves calendar key and removed OLT alerts stay absent
+ok 107 - agent report preserves calendar key and removed OLT alerts stay absent
+  ---
+  duration_ms: 6.346414
+  type: 'test'
+  ...
+# Subtest: Arabic cron display covers every registered job and preserves technical schedule values
+ok 108 - Arabic cron display covers every registered job and preserves technical schedule values
+  ---
+  duration_ms: 3.773772
+  type: 'test'
+  ...
+# Subtest: Starlink inventory validates records and only allows operator-approved private endpoints
+ok 109 - Starlink inventory validates records and only allows operator-approved private endpoints
+  ---
+  duration_ms: 10.409059
+  type: 'test'
+  ...
+# Subtest: Starlink diagnostics stays read-only and identity-gated
+ok 110 - Starlink diagnostics stays read-only and identity-gated
+  ---
+  duration_ms: 0.586619
+  type: 'test'
+  ...
+# Subtest: Arabic locale covers every original dictionary key and guards translated settings and update states
+ok 111 - Arabic locale covers every original dictionary key and guards translated settings and update states
+  ---
+  duration_ms: 10.880896
+  type: 'test'
+  ...
+# Subtest: voucher list errors cannot masquerade as empty inventory; daylight styling stays admin-only
+ok 112 - voucher list errors cannot masquerade as empty inventory; daylight styling stays admin-only
+  ---
+  duration_ms: 1.219526
+  type: 'test'
+  ...
+# Subtest: RadCheck never invents records or acknowledges mock writes
+ok 113 - RadCheck never invents records or acknowledges mock writes
+  ---
+  duration_ms: 0.663754
+  type: 'test'
+  ...
+# Subtest: image design contract is identical in browser and server; validation is not storage
+ok 114 - image design contract is identical in browser and server; validation is not storage
+  ---
+  duration_ms: 0.457125
+  type: 'test'
+  ...
+1..114
+# tests 114
+# suites 0
+# pass 114
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 521.235225
