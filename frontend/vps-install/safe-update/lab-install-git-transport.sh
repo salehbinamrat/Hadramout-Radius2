@@ -50,6 +50,8 @@ runuser -u labapp -- test ! -w "$fixture/transport.gitconfig"
 probe=$(mktemp -d /var/www/.lab-transport-probe-XXXXXX)
 chown labapp:labapp "$probe"
 trap 'rm -rf -- "$probe"' EXIT
+# SSH starts in the operator's private home. Use an accessible directory.
+cd /
 runuser -u labapp -- git -c http.followRedirects=false clone --no-checkout --single-branch --branch main https://github.com/salehbinamrat/Hadramout-Radius2.git "$probe/clone"
 [ "$(runuser -u labapp -- git -C "$probe/clone" remote get-url --all origin)" = https://github.com/salehbinamrat/Hadramout-Radius2.git ]
 runuser -u labapp -- git -C "$probe/clone" fetch --quiet origin refs/heads/main:refs/remotes/origin/main

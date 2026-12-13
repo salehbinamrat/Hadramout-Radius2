@@ -5,6 +5,8 @@ set -Eeuo pipefail
 umask 077
 [ "$(id -u)" = 0 ] && [ "$(hostname)" = hadramout-reboot-lab ] && [ -f /opt/hadramout-reboot-fixture/isolated-guest ] || exit 2
 [ -f /etc/debian_version ] && [ "$(ps -p 1 -o comm=)" = systemd ] || exit 2
+# The SSH operator home may not be traversable by the application account.
+cd /
 tool=/opt/hadramout-reboot-fixture
 state=/var/lib/hadramout-update
 private=$state/private

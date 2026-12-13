@@ -29,7 +29,13 @@ if [ "${1:-}" = --root-owned ]; then
   chmod 444 "$d/transport.gitconfig"
   install -m 644 "$(dirname "$0")/lab-git-transport.sh" "$d/dispatch.sh"
   mkdir "$d/unprivileged"; chown nobody:nogroup "$d/unprivileged"
+  # Reproduce the hosted runner's inaccessible current directory explicitly.
+  mkdir -m 700 "$d/runner-private"
+  (
+  cd "$d/runner-private"
   runuser -u nobody -- env -i HOME="$d/unprivileged" PATH=/usr/bin:/bin GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=https:file bash -eu -c '
+    test ! -x "$1/runner-private"
+    cd "$HOME"
     source "$1/dispatch.sh"
     real=$2; canonical=$3
     lab_git_dispatch "$real" "$1/mirror.git" -c http.followRedirects=false -c fetch.fsckObjects=true clone --no-checkout --single-branch --branch main "$canonical" "$1/unprivileged/clone"
@@ -41,5 +47,6 @@ if [ "${1:-}" = --root-owned ]; then
     test ! -w "$1/dispatch.sh"
     [ "$GIT_CONFIG_GLOBAL" = /dev/null ]
   ' bash "$d" "$real" "$canonical" "$(git -C "$d/src" rev-parse HEAD)"
-  echo 'PASS: root-owned read-only mirror accessible by unprivileged worker; Git config stays scoped.'
+  )
+  echo 'PASS: private runner cwd reproduced, root-owned read-only mirror accessible by unprivileged worker; Git config stays scoped.'
 fi
