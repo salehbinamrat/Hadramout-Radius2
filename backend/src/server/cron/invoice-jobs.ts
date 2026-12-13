@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db/client';
+import { claimInvoiceReminder, releaseInvoiceReminder, type ReminderStore } from '@/lib/invoice-reminder-claim';
 import { nowWIBAsync, WIB_TIMEZONE, formatWIB } from '@/lib/timezone';
 import { formatInTimeZone } from 'date-fns-tz';
 import { generateInvoiceNumber } from '@/server/services/billing/invoice.service';
@@ -408,28 +409,23 @@ const REMINDER_RUN_BUDGET_MS = 50 * 60 * 1000;
  * it was already sent, including by the old format, which stored only the
  * day number for all channels together.
  */
+const reminderStore: ReminderStore = {
+  read: id => prisma.invoice.findUnique({ where: { id }, select: { sentReminders: true, status: true } }),
+  async compareAndSwap(id, before, next, requireUnpaid) {
+    const result = await prisma.invoice.updateMany({
+      where: { id, sentReminders: before, ...(requireUnpaid ? { status: { in: ['PENDING', 'OVERDUE'] } } : {}) },
+      data: { sentReminders: next },
+    });
+    return result.count === 1;
+  },
+};
 async function claimReminder(invoiceId: string, key: string, day: number): Promise<boolean> {
-  let claimed = false;
-  await prisma.$transaction(async (tx) => {
-    const current = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { sentReminders: true } });
-    let sent: Array<number | string> = [];
-    try { sent = current?.sentReminders ? JSON.parse(current.sentReminders) : []; } catch { /* treat as none */ }
-    if (sent.includes(key) || sent.includes(day)) return;
-    sent.push(key);
-    await tx.invoice.update({ where: { id: invoiceId }, data: { sentReminders: JSON.stringify(sent) } });
-    claimed = true;
-  });
-  return claimed;
+  return claimInvoiceReminder(reminderStore, invoiceId, key, day);
 }
 
-/** Undo a claim after a failed send so the next run tries again. */
+/** Undo a claim after a failed send without overwriting another channel's claim. */
 async function releaseReminder(invoiceId: string, key: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    const current = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { sentReminders: true } });
-    let sent: Array<number | string> = [];
-    try { sent = current?.sentReminders ? JSON.parse(current.sentReminders) : []; } catch { return; }
-    await tx.invoice.update({ where: { id: invoiceId }, data: { sentReminders: JSON.stringify(sent.filter((k) => k !== key)) } });
-  }).catch(() => { /* next claim simply stays blocked for today */ });
+  await releaseInvoiceReminder(reminderStore, invoiceId, key).catch(() => { /* keep claim on storage failure */ });
 }
 
 /**

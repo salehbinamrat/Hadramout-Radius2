@@ -1,6 +1,6 @@
 import { prisma } from '../db/client';
 import { randomUUID } from 'crypto';
-import { logCronLockAcquired, logCronLockDenied, logCronHeartbeatFailure } from './monitoring.service';
+import { logCronLockAcquired, logCronLockDenied, logCronLockExpired, logCronHeartbeatFailure } from './monitoring.service';
 
 /**
  * Atomic Cron Lock Service (MySQL-based distributed lock)
@@ -35,12 +35,13 @@ export async function acquireCronLock(jobKey: string, ttlMs: number = DEFAULT_TT
 
   try {
     // First, try to delete any expired lock for this job key
-    await prisma.cronLock.deleteMany({
+    const expired = await prisma.cronLock.deleteMany({
       where: {
         jobKey,
         expiresAt: { lt: now },
       },
     });
+    if (expired.count > 0) logCronLockExpired(jobKey);
 
     // Try to insert a new lock — this is atomic due to primary key constraint
     // If another instance already holds the lock, this will throw a unique constraint error
@@ -78,6 +79,8 @@ export async function acquireCronLock(jobKey: string, ttlMs: number = DEFAULT_TT
           });
 
           if (updated.count > 0) {
+            logCronLockExpired(jobKey);
+            logCronLockAcquired(jobKey);
             return ownerToken;
           }
         } catch {

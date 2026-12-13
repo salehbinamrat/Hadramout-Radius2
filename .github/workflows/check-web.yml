@@ -198,7 +198,7 @@ jobs:
       - name: Install reviewed test dependencies
         run: pnpm --filter @salfanet/backend... install --frozen-lockfile
       - name: Run existing static security contract suites
-        run: pnpm --filter @salfanet/backend exec vitest run tests/cron-timezone-hardening.test.ts tests/phase7-database-hardening.test.ts tests/phase8-production-hardening.test.ts tests/pppoe-external-integrity.test.ts tests/radius-integrity.test.ts tests/security-hardening.test.ts
+        run: pnpm --filter @salfanet/backend exec vitest run tests/cron-timezone-hardening.test.ts tests/phase7-database-hardening.test.ts tests/phase8-production-hardening.test.ts tests/pppoe-external-integrity.test.ts tests/radius-integrity.test.ts tests/security-hardening.test.ts tests/invoice-reminder-claim.test.ts
 
   release-candidate-evidence:
     runs-on: ubuntu-latest

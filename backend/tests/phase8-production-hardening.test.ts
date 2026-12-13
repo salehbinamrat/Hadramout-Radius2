@@ -162,7 +162,22 @@ describe('Phase 8 — Final Production Hardening', () => {
   describe('Ledger writes in financial transactions', () => {
     it('agent deposit webhook creates ledger entry', () => {
       const webhook = readSrc('app/api/agent/deposit/webhook/route.ts');
-      expect(webhook).toMatch(/transaction\.create|keuangan.*create/i);
+      expect(webhook).toContain("export { POST } from '@/app/api/payment/webhook/route'");
+      const general = readSrc('app/api/payment/webhook/route.ts');
+      expect(general).toContain('await settleOrder(');
+      const service = readSrc('server/services/payment/order-settlement.service.ts');
+      expect(service).toContain('await handleAgentDeposit(');
+      const deposit = service.slice(service.indexOf('async function handleAgentDeposit('));
+      const start = deposit.indexOf('prisma.$transaction(async (tx)');
+      const end = deposit.indexOf('return updatedAgent.balance;', start);
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      const transaction = deposit.slice(start, end);
+      expect(transaction).toContain('tx.agentDeposit.updateMany');
+      expect(transaction).toContain("status: 'PENDING'");
+      expect(transaction).toContain('markPaid.count === 0');
+      expect(transaction).toContain('tx.agent.update');
+      expect(transaction).toContain('tx.transaction.create');
     });
 
     it('admin agent deposit approval creates ledger entry', () => {

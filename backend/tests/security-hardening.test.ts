@@ -43,10 +43,11 @@ describe('Phase 5 — Backend Security Hardening', () => {
       expect(rateLimitCode).toContain('In-memory fallback');
     });
 
-    it('must use atomic Redis pipeline (INCR + EXPIRE)', () => {
-      expect(rateLimitCode).toContain('pipeline');
-      expect(rateLimitCode).toContain('incr');
-      expect(rateLimitCode).toContain('expire');
+    it('must use atomic Redis Lua (INCR + EXPIRE)', () => {
+      expect(rateLimitCode).toContain("redis.call('INCR', KEYS[1])");
+      expect(rateLimitCode).toContain('if count == 1 then');
+      expect(rateLimitCode).toContain("redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))");
+      expect(rateLimitCode).toContain('redis.eval(luaScript, 1, redisKey, windowSeconds)');
     });
 
     it('must validate IP addresses to prevent header injection', () => {
@@ -56,9 +57,13 @@ describe('Phase 5 — Backend Security Hardening', () => {
     });
 
     it('must not blindly trust x-forwarded-for without validation', () => {
-      expect(rateLimitCode).toContain('isValidIp(firstIp)');
+      expect(rateLimitCode).toContain('extractTrustedClientIp(request.headers)');
+      expect(rateLimitCode).toContain('isValidIp(trustedIp)');
+      expect(rateLimitCode).toContain("process.env.TRUST_CLOUDFLARE === 'true'");
       expect(rateLimitCode).toContain('isValidIp(cfConnectingIp)');
-      expect(rateLimitCode).toContain('isValidIp(realIp)');
+      const proxy = readFile('lib/proxy-ip.ts');
+      expect(proxy).toContain('hops.length - 1');
+      expect(proxy).toContain('!trustedProxies.has(hops[i])');
     });
 
     it('must include path in rate limit key (per-endpoint limits)', () => {

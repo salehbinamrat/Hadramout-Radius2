@@ -203,31 +203,30 @@ describe('Phase 3 — FreeRADIUS Synchronization Hardening', () => {
   });
 
   describe('payment webhook — reactivation must scope by nas_identifier', () => {
-    it('radcheck deleteMany for Auth-Type must include nas_identifier', () => {
-      const content = readFile('app/api/payment/webhook/route.ts');
-      // Find the reactivation section
-      const reactivationSection = content.substring(
-        content.indexOf('RADIUS SYNC FOR REACTIVATION'),
-        content.indexOf('RADIUS entries restored')
-      );
-      const authTypeBlocks = reactivationSection.match(/radcheck\.deleteMany\(\{[\s\S]*?Auth-Type[\s\S]*?\}\)/g);
-      expect(authTypeBlocks).not.toBeNull();
-      for (const block of authTypeBlocks!) {
-        expect(block).toContain('nas_identifier');
-      }
+    const webhook = readFile('app/api/payment/webhook/route.ts');
+    const order = readFile('server/services/payment/order-settlement.service.ts');
+    const service = readFile('server/services/payment/invoice-payment.service.ts');
+    const begin = service.indexOf('RADIUS SYNC FOR REACTIVATION');
+    const end = service.indexOf('RADIUS entries restored', begin);
+    const section = service.slice(begin, end);
+    it('delegates to the invoice settlement service and scopes Auth-Type deletes even for NULL NAS', () => {
+      expect(webhook).toContain('await settleOrder(');
+      expect(order).toContain('await handleInvoicePayment(');
+      expect(begin).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(begin);
+      expect(section).toContain('await prisma.$transaction(async (tx)');
+      const blocks = section.match(/tx\.radcheck\.deleteMany\(\{[\s\S]*?\}\);/g);
+      expect(blocks).not.toBeNull();
+      expect(blocks!.some(b => b.includes("'Auth-Type'"))).toBe(true);
+      for (const b of blocks!) expect(b).toContain('nas_identifier: nasIdentifier');
+      expect(section).not.toContain('...(nasIdentifier ?');
     });
-
-    it('DELETE FROM radusergroup must include nas_identifier filter', () => {
-      const content = readFile('app/api/payment/webhook/route.ts');
-      const reactivationSection = content.substring(
-        content.indexOf('RADIUS SYNC FOR REACTIVATION'),
-        content.indexOf('RADIUS entries restored')
-      );
-      const deletes = reactivationSection.match(/DELETE FROM radusergroup[^`]*`/g);
+    it('uses NULL-safe equality, never a wildcard delete for radusergroup or radreply', () => {
+      const deletes = section.match(/DELETE FROM (?:radusergroup|radreply)[^\n]*/g);
       expect(deletes).not.toBeNull();
-      for (const del of deletes!) {
-        expect(del).toContain('nas_identifier');
-      }
+      expect(deletes!.length).toBe(2);
+      for (const d of deletes!) expect(d).toContain('nas_identifier <=> ${nasIdentifier}');
+      expect(section).not.toContain('IS NULL OR nas_identifier');
     });
   });
 

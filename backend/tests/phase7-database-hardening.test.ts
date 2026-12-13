@@ -110,22 +110,26 @@ describe('Phase 7 — Database & Final Backend Hardening', () => {
   });
 
   // ─── 3. OTP Code Not Logged (P0 Security) ───────────────────────────────
-  describe('OTP routes — no OTP code in logs or responses', () => {
-    const technicianOtp = readSrc('app/api/technician/auth/request-otp/route.ts');
-
-    it('technician OTP route does not log OTP code', () => {
-      // Should NOT contain console.log with otpCode variable interpolation
-      expect(technicianOtp).not.toMatch(/console\.log.*\$\{otpCode\}/);
+  describe('OTP and technician password routes — no credential exposure', () => {
+    const otp = readSrc('server/auth/mobile-otp.ts');
+    const customer = readSrc('app/api/customer/auth/send-otp/route.ts');
+    const technician = readSrc('app/api/technician/auth/login/route.ts');
+    it('OTP delivery uses the real service without logging the raw code', () => {
+      expect(otp).toContain('sendOtpMessage({phone,otpCode:code,expiryMinutes:expiry})');
+      expect(otp).not.toMatch(/console\.(log|info|warn|error)\s*\(/);
+      expect(otp).toContain('otpDigest(owner,phone,code)');
     });
-
-    it('technician OTP route does not return OTP code in response', () => {
-      // Should NOT return otpCode in the JSON response
-      expect(technicianOtp).not.toMatch(/\.\.\.\(process\.env\.NODE_ENV.*otpCode\)/);
+    it('OTP success response excludes the code and stores only the digest', () => {
+      expect(customer).toContain('NextResponse.json({success:true,expiresIn:result.expiresIn})');
+      expect(otp).toContain('return {status:200 as const,phone,expiresIn:expiry}');
+      expect(otp).toContain('otpCode:`${digest}:5`');
     });
-
-    it('technician OTP route logs success without code', () => {
-      expect(technicianOtp).toMatch(/OTP sent via WhatsApp/);
-      expect(technicianOtp).not.toMatch(/OTP sent.*\$\{otpCode\}/);
+    it('technician uses password verification and a protected session instead of the retired OTP endpoint', () => {
+      expect(fs.existsSync(path.join(SRC_ROOT, 'app/api/technician/auth/request-otp/route.ts'))).toBe(false);
+      expect(technician).toContain('bcrypt.compare(password');
+      expect(technician).toContain('httpOnly: true');
+      expect(technician).toContain('secure: isSecureRequest(req)');
+      expect(technician).not.toMatch(/console\.log.*\bpassword\b/);
     });
   });
 

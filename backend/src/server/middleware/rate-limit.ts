@@ -62,9 +62,7 @@ function getRedis(): import('ioredis').Redis | null {
   _redisAttempted = true;
   try {
     const Redis = require('ioredis');
-    const url = process.env.REDIS_URL || process.env.REDIS_HOST
-      ? `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || '6379'}`
-      : 'redis://127.0.0.1:6379';
+    const url = process.env.REDIS_URL || `redis://${process.env.REDIS_HOST || '127.0.0.1'}:${process.env.REDIS_PORT || '6379'}`;
     _redis = new Redis(url, {
       maxRetriesPerRequest: 1,
       connectTimeout: 2000,

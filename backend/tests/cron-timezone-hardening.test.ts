@@ -134,9 +134,8 @@ describe('Phase 6 — Cron Reliability & Timezone Hardening', () => {
     const invoiceJobs = readFile('server/cron/invoice-jobs.ts');
 
     it('must claim reminder in transaction BEFORE sending WhatsApp', () => {
-      // The transaction should update sentReminders before the sendInvoiceReminder call.
-      // Find the FIRST occurrence of tx.invoice.update (in the reminder section)
-      const firstTxUpdate = invoiceJobs.indexOf('tx.invoice.update');
+      // A compare-and-swap update must happen before any external send.
+      const firstTxUpdate = invoiceJobs.indexOf('prisma.invoice.updateMany', invoiceJobs.indexOf('const reminderStore:'));
       const sendIdx = invoiceJobs.indexOf('sendInvoiceReminder({');
       expect(firstTxUpdate).toBeGreaterThan(-1);
       expect(sendIdx).toBeGreaterThan(-1);
@@ -144,12 +143,19 @@ describe('Phase 6 — Cron Reliability & Timezone Hardening', () => {
       expect(firstTxUpdate).toBeLessThan(sendIdx);
     });
 
-    it('must re-check sentDays inside transaction', () => {
-      expect(invoiceJobs).toContain('currentDays.includes(daysUntilDue)');
+    it('must compare the current history and unpaid status before claiming', () => {
+      expect(invoiceJobs).toContain('sentReminders: before');
+      expect(invoiceJobs).toContain("status: { in: ['PENDING', 'OVERDUE'] }");
+      expect(invoiceJobs).toContain('result.count === 1');
+      const policy = readFile('lib/invoice-reminder-claim.ts');
+      expect(policy).toContain('sent.includes(key) || sent.includes(day)');
+      expect(policy).toContain('store.compareAndSwap');
     });
 
-    it('must have claimed flag to prevent send if not claimed', () => {
-      expect(invoiceJobs).toContain('claimed');
+    it('must gate each send on a successful claim', () => {
+      expect(invoiceJobs).toContain('!await claimReminder(inv.id, `w:${day}`, day)');
+      expect(invoiceJobs).toContain('await claimReminder(inv.id, `e:${day}`, day)');
+      expect(invoiceJobs).toContain('await claimReminder(inv.id, `p:${day}`, day)');
     });
   });
 

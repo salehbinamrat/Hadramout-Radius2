@@ -480,62 +480,65 @@ export async function handleInvoicePayment(
 
           const nasIdentifier = user.routerId || null;
           try {
-            // Remove forced reject (if any) from previous SUSPENDED state — scoped by nas_identifier
-            await prisma.radcheck.deleteMany({
-              where: {
-                username: user.username,
-                attribute: 'Auth-Type',
-                ...(nasIdentifier ? { nas_identifier: nasIdentifier } : {}),
-              },
-            });
+            // Keep all RADIUS restoration writes atomic and confined to this NAS (including NULL).
+            await prisma.$transaction(async (tx) => {
+              // Remove forced reject (if any) from previous SUSPENDED state — scoped by nas_identifier
+              await tx.radcheck.deleteMany({
+                where: {
+                  username: user.username,
+                  attribute: 'Auth-Type',
+                  nas_identifier: nasIdentifier,
+                },
+              });
 
-            // Remove NAS-IP-Address restriction (can prevent login if NAS-IP differs) — scoped by nas_identifier
-            await prisma.radcheck.deleteMany({
-              where: {
-                username: user.username,
-                attribute: 'NAS-IP-Address',
-                ...(nasIdentifier ? { nas_identifier: nasIdentifier } : {}),
-              },
-            });
+              // Remove NAS-IP-Address restriction (can prevent login if NAS-IP differs) — scoped by nas_identifier
+              await tx.radcheck.deleteMany({
+                where: {
+                  username: user.username,
+                  attribute: 'NAS-IP-Address',
+                  nas_identifier: nasIdentifier,
+                },
+              });
 
-            // 1. Restore radcheck (username + password) — with nas_identifier
-            await prisma.$executeRaw`
-                INSERT INTO radcheck (username, attribute, op, value, nas_identifier)
-                VALUES (${user.username}, 'Cleartext-Password', ':=', ${user.password}, ${nasIdentifier})
-                ON DUPLICATE KEY UPDATE value = ${user.password}
-              `;
-
-            // 2. Restore radusergroup — DELETE first to remove 'isolir' row, then insert real group — scoped by nas_identifier
-            await prisma.$executeRaw`
-                DELETE FROM radusergroup WHERE username = ${user.username} AND (${nasIdentifier} IS NULL OR nas_identifier = ${nasIdentifier})
-              `;
-            await prisma.$executeRaw`
-                INSERT INTO radusergroup (username, groupname, priority, nas_identifier)
-                VALUES (${user.username}, ${profile.groupName}, 1, ${nasIdentifier})
-                ON DUPLICATE KEY UPDATE groupname = ${profile.groupName}
-              `;
-
-            // 3. Remove isolated message from radreply — scoped by nas_identifier
-            await prisma.radreply.deleteMany({
-              where: {
-                username: user.username,
-                attribute: 'Reply-Message',
-                ...(nasIdentifier ? { nas_identifier: nasIdentifier } : {}),
-              }
-            });
-            console.log(`✅ Removed isolated message from radreply for ${user.username}`);
-
-            // 4. Restore radreply (if static IP) — with nas_identifier — scoped by nas_identifier
-            await prisma.$executeRaw`
-                DELETE FROM radreply WHERE username = ${user.username} AND attribute = 'Framed-IP-Address' AND (${nasIdentifier} IS NULL OR nas_identifier = ${nasIdentifier})
-              `;
-            if (user.ipAddress) {
-              await prisma.$executeRaw`
-                  INSERT INTO radreply (username, attribute, op, value, nas_identifier)
-                  VALUES (${user.username}, 'Framed-IP-Address', ':=', ${user.ipAddress}, ${nasIdentifier})
-                  ON DUPLICATE KEY UPDATE value = ${user.ipAddress}
+              // 1. Restore radcheck (username + password) — with nas_identifier
+              await tx.$executeRaw`
+                  INSERT INTO radcheck (username, attribute, op, value, nas_identifier)
+                  VALUES (${user.username}, 'Cleartext-Password', ':=', ${user.password}, ${nasIdentifier})
+                  ON DUPLICATE KEY UPDATE value = ${user.password}
                 `;
-            }
+
+              // 2. Restore radusergroup — DELETE first to remove 'isolir' row, then insert real group — scoped by nas_identifier
+              await tx.$executeRaw`
+                  DELETE FROM radusergroup WHERE username = ${user.username} AND nas_identifier <=> ${nasIdentifier}
+                `;
+              await tx.$executeRaw`
+                  INSERT INTO radusergroup (username, groupname, priority, nas_identifier)
+                  VALUES (${user.username}, ${profile.groupName}, 1, ${nasIdentifier})
+                  ON DUPLICATE KEY UPDATE groupname = ${profile.groupName}
+                `;
+
+              // 3. Remove isolated message from radreply — scoped by nas_identifier
+              await tx.radreply.deleteMany({
+                where: {
+                  username: user.username,
+                  attribute: 'Reply-Message',
+                  nas_identifier: nasIdentifier,
+                }
+              });
+
+              // 4. Restore radreply (if static IP) — with nas_identifier — scoped by nas_identifier
+              await tx.$executeRaw`
+                  DELETE FROM radreply WHERE username = ${user.username} AND attribute = 'Framed-IP-Address' AND nas_identifier <=> ${nasIdentifier}
+                `;
+              if (user.ipAddress) {
+                await tx.$executeRaw`
+                    INSERT INTO radreply (username, attribute, op, value, nas_identifier)
+                    VALUES (${user.username}, 'Framed-IP-Address', ':=', ${user.ipAddress}, ${nasIdentifier})
+                    ON DUPLICATE KEY UPDATE value = ${user.ipAddress}
+                  `;
+              }
+
+            });
 
             console.log(`✅ RADIUS entries restored for ${user.username}`);
 
