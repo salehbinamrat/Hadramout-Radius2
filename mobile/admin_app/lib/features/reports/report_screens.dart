@@ -288,7 +288,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
     final status = v('Status');
     final pill = status == null ? null : StatusPill(label: _statusLabel(status), tone: _statusTone(status));
     final (title, subtitle, meta, amount, icon) = switch (_type) {
-      'invoice' => (v('Nama المشترك'), [v('No. Invoice'), v('Jenis')].whereType<String>().join(' · '), v('تاريخ الاستحقاق') == null ? null : 'Jatuh tempo ${v('Jatuh Tempo')}', v('Jumlah (Rp)'), Icons.receipt_long_rounded),
+      'invoice' => (v('Nama المشترك'), [v('No. Invoice'), v('Jenis')].whereType<String>().join(' · '), v('تاريخ الاستحقاق') == null ? null : 'Jatuh tempo ${v('تاريخ الاستحقاق')}', v('Jumlah (Rp)'), Icons.receipt_long_rounded),
       'payment' => (v('Nama المشترك'), [v('No. Invoice'), v('Metode')].whereType<String>().join(' · '), v('Tanggal Bayar'), v('Jumlah (Rp)'), Icons.payments_rounded),
       'customer' => (v('Nama'), [v('Username'), v('الباقة')].whereType<String>().join(' · '), v('Terdaftar') == null ? null : 'Terdaftar ${v('Terdaftar')}', null, Icons.person_rounded),
       _ => (v('الباقة'), '${v('Jumlah Pelanggan') ?? 0} مشترك · ${v('Lunas') ?? 0} dari ${v('Total Invoice') ?? 0} فاتورة lunas', v('متأخرة (Rp)') == null ? null : 'متأخرة ${v('Tertunggak (Rp)')}', v('Pendapatan (Rp)'), Icons.speed_rounded),

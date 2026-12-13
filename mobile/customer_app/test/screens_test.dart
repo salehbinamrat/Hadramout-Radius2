@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:customer_app/core/theme/theme_controller.dart';
 import 'package:customer_app/core/api/api_client.dart';
+import 'package:customer_app/core/formatters.dart';
 import 'package:customer_app/core/company/company_provider.dart';
 import 'package:customer_app/core/theme/app_theme.dart';
 import 'package:customer_app/features/auth/auth_provider.dart';
@@ -451,7 +452,7 @@ void main() {
     expect(body['gateway'], 'qris_own');
     expect(body['paymentToken'], 'tok123');
     expect(find.byType(QrisPayScreen), findsOneWidget);
-    expect(find.text('Rp 200.017'), findsOneWidget);
+    expect(find.text(formatCurrency(200017)), findsOneWidget);
   });
 
   testWidgets('Midtrans goes straight to its checkout, with no channel list call', (tester) async {
@@ -468,12 +469,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets("a gateway's rejection shows its own reason", (tester) async {
+  testWidgets("a gateway rejection is shown in Arabic without exposing raw provider details", (tester) async {
     fixtures.failGateway = 'midtrans';
     await pump(tester, const InvoicePaymentScreen(invoiceId: 'i1', amount: 3086), false, 360);
     await tester.tap(find.text('Midtrans'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Failed to create Midtrans payment: Access denied due to unauthorized transaction'), findsOneWidget);
+    expect(find.text('تعذر تنفيذ الطلب. تحقق من الاتصال أو تواصل مع المسؤول.'), findsOneWidget);
+    expect(find.textContaining('Access denied due to unauthorized transaction'), findsNothing);
+    expect(find.textContaining('Failed to create Midtrans payment'), findsNothing);
   });
 }

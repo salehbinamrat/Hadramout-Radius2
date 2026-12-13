@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:admin_app/core/api/api_client.dart';
+import 'package:admin_app/core/formatters.dart';
 import 'package:admin_app/core/theme/app_theme.dart';
 import 'package:admin_app/features/keuangan/biaya_screen.dart';
 import 'package:dio/dio.dart';
@@ -74,8 +75,8 @@ void main() {
     for (final theme in {'light': AppTheme.light, 'dark': AppTheme.dark}.entries) {
       testWidgets('Biaya Operasional renders and filters at ${width.toInt()}dp ${theme.key}', (tester) async {
         await pump(tester, theme.value, width);
-        expect(find.text('Rp 141.750.000'), findsOneWidget);
-        expect(find.textContaining('22% dari pendapatan · naik Rp 2.500.000'), findsOneWidget);
+        expect(find.text(formatCurrency(141750000)), findsOneWidget);
+        expect(find.textContaining('22% dari pendapatan · naik ${formatCurrency(2500000)}'), findsOneWidget);
         expect(find.text('Catatan biaya · 2'), findsOneWidget);
 
         await tester.tap(find.text('Gaji Karyawan').first);

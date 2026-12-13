@@ -26,17 +26,17 @@ class _Fixtures implements HttpClientAdapter {
       'rows': [
         {
           'No. Invoice': 'INV-20261001-0001',
-          'Nama Pelanggan': _long,
+          'Nama المشترك': _long,
           'Username': 'pelanggan01',
-          'Telepon': '081200000000',
-          'Jumlah': 250000,
+          'الهاتف': '081200000000',
+          'المبلغ': 250000,
           'Jumlah (Rp)': 'Rp 250.000',
           'Status': 'OVERDUE',
           'Jenis': 'Bulanan',
-          'Jatuh Tempo': '10/10/2026',
+          'تاريخ الاستحقاق': '10/10/2026',
           'Dibayar': '-',
           'Dibuat': '01/10/2026',
-          'Catatan': '-',
+          'ملاحظة': '-',
         },
       ],
       'summary': {'total': 1, 'paid': 0, 'pending': 0, 'overdue': 1, 'totalAmount': 250000, 'paidAmount': 0},
@@ -227,7 +227,7 @@ void main() {
         expect(find.text('Sudah dibayar'), findsOneWidget);
         expect(find.text('Jatuh tempo'), findsWidgets);
         await openFirstTileAndClose(tester, find.text('Rp 250.000'), 'INV-20261001-0001');
-        await tapChip(tester, 'Pembayaran');
+        await tapChip(tester, 'الدفع');
         expect(fixtures.requests.last.queryParameters['type'], 'payment');
         expect(fixtures.requests.last.queryParameters['status'], 'all');
       });
@@ -244,7 +244,7 @@ void main() {
 
       testWidgets('Laporan Agent renders and opens breakdown at $label', (tester) async {
         await pump(tester, const AgentReportScreen(), theme.value, width);
-        expect(find.text('Nonaktif'), findsOneWidget);
+        expect(find.text('غير نشط'), findsOneWidget);
         expect(find.text('Senin, 12 Okt 2026'), findsOneWidget);
         await openFirstTileAndClose(tester, find.text('30 terjual · stok 20'), 'Voucher di periode ini');
         await tapChip(tester, 'Bulan lalu');
@@ -253,16 +253,16 @@ void main() {
 
       testWidgets('Pelanggan Terisolir list, filter and detail at $label', (tester) async {
         await pump(tester, CrudListScreen(config: isolatedUsersConfig()), theme.value, width);
-        expect(find.text('Tunggakan pelanggan terisolir'), findsOneWidget);
+        expect(find.text('Tunggakan مشترك terisolir'), findsOneWidget);
         await tapChip(tester, 'Offline');
         expect(find.text('@pelanggan01 · PAKET-FIBER-100MBPS-UNLIMITED'), findsNothing);
         await tapChip(tester, 'Online');
         await tester.tap(find.text('@pelanggan01 · PAKET-FIBER-100MBPS-UNLIMITED'));
         await tester.pumpAndSettle();
-        expect(find.text('ID pelanggan'), findsOneWidget);
+        expect(find.text('ID مشترك'), findsOneWidget);
         final sheet = find.byType(Scrollable).last;
         await tester.dragUntilVisible(find.text('Koneksi'), sheet, const Offset(0, -150));
-        await tester.dragUntilVisible(find.text('Tagihan belum dibayar'), sheet, const Offset(0, -150));
+        await tester.dragUntilVisible(find.text('الفاتورة غير مدفوع'), sheet, const Offset(0, -150));
         expect(find.text('INV-20261001-0001'), findsOneWidget);
         await tester.dragUntilVisible(find.text('Kirim link bayar'), sheet, const Offset(0, -150));
         await tester.tap(find.text('Kirim link bayar'));

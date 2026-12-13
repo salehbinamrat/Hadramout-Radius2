@@ -29,7 +29,7 @@ void main() {
     await tester.pumpAndSettle();
     fill?.call();
     await tester.pump();
-    await tester.tap(find.text('Simpan'));
+    await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     return sent;
   }
@@ -50,7 +50,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, text);
     await tester.pump();
-    await tester.tap(find.text('Simpan'));
+    await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     return sent;
   }
@@ -101,7 +101,7 @@ void main() {
   testWidgets('required fields block submit and show an error banner', (tester) async {
     final sent = await submit(tester, const [FieldSpec('name', 'Nama', required: true)]);
     expect(sent, isNull);
-    expect(find.text('Nama wajib diisi'), findsOneWidget);
+    expect(find.text('Nama مطلوب'), findsOneWidget);
     expect(find.text('Periksa kembali isian yang ditandai.'), findsOneWidget);
   });
 
@@ -180,7 +180,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Sukamaju'), findsOneWidget);
-    expect(find.text('Tambah Area'), findsOneWidget);
+    expect(find.text('إضافة Area'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'cib');
     await tester.pump(const Duration(milliseconds: 200));
@@ -191,7 +191,7 @@ void main() {
     await tester.tap(find.text('Cibubur'));
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Hapus'), findsOneWidget);
+    expect(find.text('حذف'), findsOneWidget);
     // Default detail section derives rows from the form fields.
     expect(find.text('Tidak'), findsOneWidget);
   });

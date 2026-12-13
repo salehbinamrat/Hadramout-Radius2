@@ -2,37 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
+import * as portalCookie from '../src/server/auth/portal-cookie.ts';
 
 const REPO_ROOT = path.resolve(process.cwd());
-
-function loadPureTsModule(relPath) {
-  const fullPath = path.join(REPO_ROOT, relPath);
-  const src = fs.readFileSync(fullPath, 'utf8');
-
-  const js = src
-    .replace(/export\s+type\s+\w+\s*=[\s\S]*?;\n/g, '')
-    .replace(/export\s+interface\s+\w+\s*\{[\s\S]*?\}\n/g, '')
-    .replace(/:\s*Record<[^>]+>/g, '')
-    .replace(/\)\s*:\s*(?:Record<string,\s*string>|string\s*\|\s*null|string|boolean|number)\s*\{/g, ') {')
-    .replace(/options\?:\s*\{[\s\S]*?\}/g, 'options')
-    .replace(/(\w+)\??\s*:\s*(?:PortalKind|CookieHeaderSource|string\s*\|\s*null\s*\|\s*undefined|string|number|boolean)/g, '$1')
-    .replace(/export\s+const\s+(\w+)\s*=/g, 'var $1 = exports.$1 =')
-    .replace(/export\s+function\s+(\w+)/g, 'var $1 = exports.$1 = function $1');
-
-  const exportsObj = {};
-  const sandbox = {
-    exports: exportsObj,
-    process,
-    Math,
-    encodeURIComponent,
-    decodeURIComponent,
-  };
-  vm.runInNewContext(js, sandbox, { filename: relPath });
-  return exportsObj;
-}
-
-const portalCookie = loadPureTsModule('backend/src/server/auth/portal-cookie.ts');
 
 test('P2-AuthCookie: Issues HttpOnly SameSite=Lax Secure cookies and supports Cookie-first + Bearer fallback', () => {
   const setCookie = portalCookie.buildPortalSetCookieHeader('agent', 'tok.abc.123', {

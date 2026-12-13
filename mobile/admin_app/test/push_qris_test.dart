@@ -63,15 +63,15 @@ void main() {
 
   testWidgets('Push broadcast can go to technicians as a whole group', (tester) async {
     await pump(tester, const PushBroadcastScreen());
-    expect(find.text('Pelanggan yang dituju'), findsOneWidget);
+    expect(find.text('المشترك الذي dituju'), findsOneWidget);
     await tester.tap(find.text('Teknisi'));
     await tester.pumpAndSettle();
     // Customer targeting only applies to customers.
-    expect(find.text('Pelanggan yang dituju'), findsNothing);
+    expect(find.text('المشترك الذي dituju'), findsNothing);
     await tester.enterText(find.byType(TextField).at(0), 'Rapat teknisi');
     await tester.enterText(find.byType(TextField).at(1), 'Kumpul jam 9');
-    await tester.ensureVisible(find.text('Kirim Notifikasi'));
-    await tester.tap(find.text('Kirim Notifikasi'));
+    await tester.ensureVisible(find.text('إرسال إشعار'));
+    await tester.tap(find.text('إرسال إشعار'));
     await tester.pumpAndSettle();
     expect(find.textContaining('semua teknisi'), findsOneWidget);
     await tester.tap(find.text('Kirim'));

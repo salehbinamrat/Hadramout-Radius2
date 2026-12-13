@@ -114,7 +114,7 @@ void main() {
   testWidgets('switching on takes the credentials from the server and starts the listener', (tester) async {
     await pump(tester);
     await _shot(tester, 'qris-off');
-    expect(find.text('Nonaktif'), findsOneWidget);
+    expect(find.text('غير نشط'), findsOneWidget);
 
     await tester.tap(find.byType(Switch).first);
     await tester.pump();

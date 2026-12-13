@@ -246,13 +246,13 @@ void main() {
 
   testWidgets('Keuangan sees billing tools, not network or customer setup', (tester) async {
     await pump(tester, const MainShell(), false, 360, user: staff('FINANCE', finance));
-    expect(find.text('Pembayaran'), findsOneWidget);
-    expect(find.text('Pelanggan Baru'), findsNothing);
+    expect(find.text('الدفع'), findsOneWidget);
+    expect(find.text('المشترك Baru'), findsNothing);
     expect(find.text('Kasir QRIS'), findsNothing);
     expect(find.text('Peta Jaringan'), findsNothing);
     await tester.tap(find.widgetWithText(NavigationDestination, 'المزيد'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Tagihan'), findsWidgets);
+    expect(find.text('الفاتورة'), findsWidgets);
     await _searchMenu(tester, 'Pembayaran Man');
     expect(find.text('Pembayaran Manual'), findsOneWidget);
     await _searchMenu(tester, 'Router');
@@ -263,9 +263,9 @@ void main() {
 
   testWidgets('Customer service sees customer tools, not finance', (tester) async {
     await pump(tester, const MainShell(), false, 360, user: staff('CUSTOMER_SERVICE', customerService));
-    expect(find.text('Pelanggan Baru'), findsOneWidget);
+    expect(find.text('المشترك Baru'), findsOneWidget);
     expect(find.text('Sesi Online'), findsOneWidget);
-    expect(find.text('Pembayaran'), findsNothing);
+    expect(find.text('الدفع'), findsNothing);
     await tester.tap(find.widgetWithText(NavigationDestination, 'المزيد'));
     await tester.pump(const Duration(seconds: 1));
     await _searchMenu(tester, 'Persetujua');
@@ -276,9 +276,9 @@ void main() {
 
   testWidgets('Marketing has no Tagihan tab and no network menus', (tester) async {
     await pump(tester, const MainShell(), false, 360, user: staff('MARKETING', marketing));
-    expect(find.widgetWithText(NavigationDestination, 'Tagihan'), findsNothing);
-    expect(find.text('Buat Voucher'), findsOneWidget);
-    expect(find.text('Pelanggan Baru'), findsNothing);
+    expect(find.widgetWithText(NavigationDestination, 'الفاتورة'), findsNothing);
+    expect(find.text('إنشاء كروت'), findsOneWidget);
+    expect(find.text('المشترك Baru'), findsNothing);
     await tester.tap(find.widgetWithText(NavigationDestination, 'المزيد'));
     await tester.pump(const Duration(seconds: 1));
     await _searchMenu(tester, 'Template WhatsA');
@@ -331,7 +331,7 @@ void main() {
       expect(find.text('Pengaturan Isolasi'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'zzzz');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('Tidak ada panduan yang cocok'), findsOneWidget);
+      expect(find.textContaining('لا يوجد دليل يطابق'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
     testWidgets('no Panduan button without a guide at $label', (tester) async {
