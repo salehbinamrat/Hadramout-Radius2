@@ -63,3 +63,6 @@
 
 ### التأهيل التالي لمصدر main الحقيقي
 بعد PR #2 (bea4b90)، لا يوجد إصدار production-approved. المرجع المباشر: ملفات مختبر full-worker وpanel القديمة في Hadramout-RADUIS/main (سبق توثيق بصماتها)، التي تستخدم HTTPS الحقيقي دون مرآة. تمت إضافة canonical-full وcanonical-current إلى نفس اختبارات Debian الأصلية مع حفظ شروط إعادة الإقلاع والعامل واللوحة والنسخ وRADIUS. تشغيل حصري push/manual على main، تحقق SHA من HTTPS قبل وبعد VM، منع Git wrapper وURL rewrites، فحص git package، فصل أدلة النقل canonical-main عن local-bundle-fixture. تبقى الموافقة مختبرية ولا ينشأ server-approved. مسارات PR الحالية تبقى دون تخفيف. نتائج المسار الحقيقي لا تتوفر قبل نجاح PR ثم تنفيذ workflow على main. لا وصول إلى Dell في هذه العملية.
+
+### إصلاح فشل PR #3 قبل الدمج
+في 49170863252 و49170863202 فشل فحص Bash عند line 107 في full-worker guest. السبب الفعلي في توليد النص: استعمال replacement string مع تسلسل $' داخل regex أدخل بقية الملف في منتصف الأمر وكررها. ظهر في سكربتي full-worker وpanel. أعيد بناء الملفين من main المدمج bea4b90، مع إدخال guard كسلسلة حرفية لا توسّع $'، والتحقق البنيوي من عدد الأسطر وعدم تكرار المساعدات. فحص URL rewrite يقرأ إعدادات Git في checkout الفعلي. لا تغيير في بقية مراحل الاختبار أو محرك الإنتاج. فحوص Bash وCI الفعلية شرط الدمج، ونتائجها الجديدة غير مؤكدة بعد.
