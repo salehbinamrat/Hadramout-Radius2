@@ -49,7 +49,11 @@ describe('Phase 4 — PPPoE Workflow & External Side Effect Hardening', () => {
     it('enqueueTask must use upsert for idempotency', () => {
       const content = readFile('server/services/external-task.service.ts');
       expect(content).toContain('upsert');
-      expect(content).toContain('shouldResetTask');
+      expect(content).toContain("status: { not: 'PROCESSING' }");
+      expect(content).toContain('reset.count !== 1');
+      expect(content).toContain('EXTERNAL_TASK_BUSY');
+      expect(content).toContain("status: 'PROCESSING', lastAttemptAt: claimAt");
+      expect(content).toContain("status: { in: ['FAILED', 'DEAD'] }");
     });
 
     it('claimTask must use atomic conditional update (PENDING → PROCESSING)', () => {

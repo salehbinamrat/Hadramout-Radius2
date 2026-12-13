@@ -213,3 +213,30 @@ test('RADIUS connection status rejects users without network.view before databas
     assert.equal((await route.GET({})).status, status);
   }
 });
+
+test('external task ownership prevents reset during processing and stale completion', async () => {
+  let row = { id: 'pppoe_user:u:sync_radius', entityType:'pppoe_user', entityId:'u', operation:'sync_radius', status:'PROCESSING', lastAttemptAt:new Date(100), retryCount:0, maxRetries:5, payload:{old:true} };
+  const matches = where => where.id === row.id && (typeof where.status === 'string' ? row.status === where.status : where.status?.not ? row.status !== where.status.not : where.status?.in ? where.status.in.includes(row.status) : true) && (!where.lastAttemptAt || +where.lastAttemptAt === +row.lastAttemptAt);
+  const db = {externalTask:{
+    upsert: async ({update}) => {Object.assign(row,update); return row;},
+    updateMany: async ({where,data}) => {if(!matches(where)) return {count:0}; Object.assign(row,data);return {count:1};},
+    findFirst: async ({where}) => matches(where) ? {...row} : null,
+  }};
+  const service=load('backend/src/server/services/external-task.service.ts',{'@/server/db/client':{prisma:db},'@prisma/client':{}});
+  await assert.rejects(service.enqueueTask(db,'pppoe_user','u','sync_radius',{new:true}),e=>e.code==='EXTERNAL_TASK_BUSY');
+  assert.equal(row.status,'PROCESSING');
+  assert.equal(row.payload.old,true);
+  assert.equal(await service.manualRetryTask(row.id),false);
+  assert.equal(await service.markTaskSuccess(row.id,new Date(99),'stale'),false);
+  assert.equal(await service.markTaskFailed(row.id,new Date(99),'stale'),false);
+  assert.equal(await service.markTaskSuccess(row.id,new Date(100),'ok'),true);
+  assert.equal(row.status,'SUCCESS');
+  await service.enqueueTask(db,'pppoe_user','u','sync_radius',{new:true});
+  assert.equal(row.status,'PENDING');
+  assert.equal(row.payload.new,true);
+  assert.equal(await service.markTaskSuccess(row.id,new Date(100),'stale'),false);
+  assert.equal(await service.manualRetryTask(row.id),false);
+  row.status='DEAD';
+  assert.equal(await service.manualRetryTask(row.id),true);
+  assert.equal(row.status,'PENDING');
+});

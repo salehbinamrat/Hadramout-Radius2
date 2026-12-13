@@ -221,15 +221,22 @@ describe('Phase 8 — Final Production Hardening', () => {
 
   // ─── 9. Permission Corrections ──────────────────────────────────────────
   describe('Permission key corrections', () => {
-    it('genieacs WAN POST requires network.edit', () => {
-      const wanRoute = readSrc('app/api/genieacs/devices/[deviceId]/wan/route.ts');
-      // Check that POST handler uses network.edit, not network.view
-      expect(wanRoute).toMatch(/network\.edit/);
+    it('retired GenieACS WAN mutation is absent and network task retry still requires network.edit', () => {
+      expect(fs.existsSync(path.join(SRC_ROOT, 'app/api/genieacs/devices/[deviceId]/wan/route.ts'))).toBe(false);
+      const retry = readSrc('app/api/admin/external-tasks/retry/route.ts');
+      expect(retry).toContain("requirePermission('network.edit')");
+      expect(retry).toContain('if (!authCheck.authorized) return authCheck.response;');
     });
 
-    it('admin data-usage POST requires settings.edit', () => {
-      const dataUsageRoute = readSrc('app/api/admin/data-usage/route.ts');
-      expect(dataUsageRoute).toMatch(/settings\.edit/);
+    it('retired destructive data-usage endpoint is absent and retention remains non-destructive', () => {
+      expect(fs.existsSync(path.join(SRC_ROOT, 'app/api/admin/data-usage/route.ts'))).toBe(false);
+      const retention = readSrc('server/services/radius/radacct-retention.ts');
+      const prune = retention.slice(retention.indexOf('export async function pruneClosedRadacctHistory('));
+      expect(prune).toContain('RETENTION_SUSPENDED_PENDING_REPLAY_SAFE_ARCHIVE');
+      expect(prune).toContain('deletedCount: 0');
+      expect(prune).not.toMatch(/deleteMany|DELETE FROM|truncate/i);
+      const settings = readSrc('app/api/admin/settings/isolation/route.ts');
+      expect(settings).toContain("requirePermission('settings.edit')");
     });
   });
 

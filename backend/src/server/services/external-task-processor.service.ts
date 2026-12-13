@@ -83,12 +83,12 @@ async function processSingleTask(): Promise<'success' | 'failed' | 'no_task'> {
 
   try {
     const result = await executeTask(task);
-    await markTaskSuccess(task.id, result);
+    if (!await markTaskSuccess(task.id, task.claimAt, result)) throw new Error('External task claim no longer owned');
     console.log(`[ExternalTask] ✅ ${task.operation} for ${task.entityType}:${task.entityId} — ${result}`);
     return 'success';
   } catch (error: any) {
     const errorMsg = error?.message || String(error);
-    await markTaskFailed(task.id, errorMsg);
+    await markTaskFailed(task.id, task.claimAt, errorMsg);
     console.error(`[ExternalTask] ❌ ${task.operation} for ${task.entityType}:${task.entityId} — ${errorMsg}`);
     return 'failed';
   }

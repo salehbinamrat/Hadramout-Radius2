@@ -376,7 +376,7 @@ setup_prisma() {
     print_info "Creating database tables with Prisma..."
     print_info "This will create 47+ tables for the application..."
     
-    if ! "$PRISMA_BIN" db push --accept-data-loss --skip-generate --schema="${APP_DIR}/backend/prisma/schema.prisma" 2>&1 | tee /tmp/prisma-push.log; then
+    if ! "$PRISMA_BIN" db push --skip-generate --schema="${APP_DIR}/backend/prisma/schema.prisma" 2>&1 | tee /tmp/prisma-push.log; then
         print_error "Prisma db push failed!"
         cat /tmp/prisma-push.log
         return 1

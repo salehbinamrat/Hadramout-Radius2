@@ -15,8 +15,8 @@ import { Prisma } from '@prisma/client';
  *
  * Idempotency:
  *   - Unique constraint on (entityType, entityId, operation)
- *   - enqueueTask() uses upsert: if task exists and is not SUCCESS/DEAD,
- *     it updates the existing task instead of creating a duplicate.
+ *   - enqueueTask() preserves a single row and never resets an active claim.
+ *   - Completion and failure are conditional on the worker's claim timestamp.
  *   - The worker checks current entity state before applying side effects.
  */
 
@@ -55,7 +55,8 @@ export interface ExternalTaskPayload {
 /**
  * Enqueue an external task. Uses upsert to enforce idempotency:
  * if a task for the same (entityType, entityId, operation) already exists,
- * it ALWAYS resets to PENDING with the new payload — even if previously SUCCESS.
+ * it resets to PENDING only when no worker currently owns the task.
+ * A concurrent update of a PROCESSING task is rejected so the enclosing transaction can roll back.
  * This ensures re-enqueue after state changes (e.g. authMode change, connectionType change)
  * actually triggers a new sync, not silently skipped.
  */
@@ -83,8 +84,11 @@ export async function enqueueTask(
       payload: payload as any,
       nextRetryAt,
     },
-    update: {
-      // Always reset to PENDING with new payload — enqueue means there's a new change to sync
+    update: {},
+  });
+  const reset = await tx.externalTask.updateMany({
+    where: { id, status: { not: 'PROCESSING' } },
+    data: {
       status: 'PENDING',
       retryCount: 0,
       payload: payload as any,
@@ -92,8 +96,11 @@ export async function enqueueTask(
       nextRetryAt,
       failedAt: null,
       completedAt: null,
+      lastAttemptAt: null,
+      result: null,
     },
   });
+  if (reset.count !== 1) throw Object.assign(new Error('External task is currently processing; retry the transaction'), { code: 'EXTERNAL_TASK_BUSY' });
 }
 
 /**
@@ -102,7 +109,7 @@ export async function enqueueTask(
  */
 export async function claimTask(
   tx: Prisma.TransactionClient | typeof prisma
-): Promise<{ id: string; entityType: string; entityId: string; operation: string; payload: any; retryCount: number } | null> {
+): Promise<{ id: string; entityType: string; entityId: string; operation: string; payload: any; retryCount: number; claimAt: Date } | null> {
   const now = new Date();
   const dueTasks = await (tx as typeof prisma).externalTask.findMany({
     where: {
@@ -119,7 +126,7 @@ export async function claimTask(
 
   // Atomic conditional claim: PENDING → PROCESSING
   const claimResult = await (tx as typeof prisma).externalTask.updateMany({
-    where: { id: task.id, status: 'PENDING' },
+    where: { id: task.id, status: 'PENDING', nextRetryAt: { lte: now } },
     data: {
       status: 'PROCESSING',
       lastAttemptAt: now,
@@ -131,22 +138,26 @@ export async function claimTask(
     return null;
   }
 
+  // Re-read after claiming: a concurrent enqueue may have changed the payload before the claim.
+  const owned = await tx.externalTask.findFirst({ where: { id: task.id, status: 'PROCESSING', lastAttemptAt: now } });
+  if (!owned) return null;
   return {
-    id: task.id,
-    entityType: task.entityType,
-    entityId: task.entityId,
-    operation: task.operation,
-    payload: task.payload,
-    retryCount: task.retryCount,
+    id: owned.id,
+    entityType: owned.entityType,
+    entityId: owned.entityId,
+    operation: owned.operation,
+    payload: owned.payload,
+    retryCount: owned.retryCount,
+    claimAt: now,
   };
 }
 
 /**
  * Mark a task as successfully completed.
  */
-export async function markTaskSuccess(taskId: string, result?: string): Promise<void> {
-  await prisma.externalTask.update({
-    where: { id: taskId },
+export async function markTaskSuccess(taskId: string, claimAt: Date, result?: string): Promise<boolean> {
+  const updated = await prisma.externalTask.updateMany({
+    where: { id: taskId, status: 'PROCESSING', lastAttemptAt: claimAt },
     data: {
       status: 'SUCCESS',
       result: result?.slice(0, 2000) || null,
@@ -155,23 +166,24 @@ export async function markTaskSuccess(taskId: string, result?: string): Promise<
       nextRetryAt: null,
     },
   });
+  return updated.count === 1;
 }
 
 /**
  * Mark a task as failed. Schedules retry with exponential backoff
  * or marks as DEAD if max retries exceeded.
  */
-export async function markTaskFailed(taskId: string, error: string): Promise<void> {
-  const task = await prisma.externalTask.findUnique({ where: { id: taskId } });
-  if (!task) return;
+export async function markTaskFailed(taskId: string, claimAt: Date, error: string): Promise<boolean> {
+  const task = await prisma.externalTask.findFirst({ where: { id: taskId, status: 'PROCESSING', lastAttemptAt: claimAt } });
+  if (!task) return false;
 
   const nextRetryCount = task.retryCount + 1;
   const backoffIdx = Math.min(task.retryCount, BACKOFF_SCHEDULE_MS.length - 1);
   const nextRetryAt = new Date(Date.now() + BACKOFF_SCHEDULE_MS[backoffIdx]);
   const isDead = nextRetryCount >= task.maxRetries;
 
-  await prisma.externalTask.update({
-    where: { id: taskId },
+  const updated = await prisma.externalTask.updateMany({
+    where: { id: taskId, status: 'PROCESSING', lastAttemptAt: claimAt },
     data: {
       status: isDead ? 'DEAD' : 'PENDING', // Reset to PENDING for retry, or DEAD
       retryCount: nextRetryCount,
@@ -180,6 +192,8 @@ export async function markTaskFailed(taskId: string, error: string): Promise<voi
       failedAt: isDead ? new Date() : null,
     },
   });
+
+  if (updated.count !== 1) return false;
 
   // Send Telegram alert when task goes DEAD (best-effort)
   if (isDead) {
@@ -195,6 +209,7 @@ export async function markTaskFailed(taskId: string, error: string): Promise<voi
       error,
     }).catch(() => {}); // never throw from alert
   }
+  return true;
 }
 
 /**
@@ -242,17 +257,21 @@ export async function getFailedTasks(limit = 100) {
  * Manually retry a dead/failed task (admin action).
  * Resets retry count and schedules immediate retry.
  */
-export async function manualRetryTask(taskId: string): Promise<void> {
-  await prisma.externalTask.update({
-    where: { id: taskId },
+export async function manualRetryTask(taskId: string): Promise<boolean> {
+  const updated = await prisma.externalTask.updateMany({
+    where: { id: taskId, status: { in: ['FAILED', 'DEAD'] } },
     data: {
       status: 'PENDING',
       retryCount: 0,
       nextRetryAt: new Date(),
       failedAt: null,
       lastError: null,
+      lastAttemptAt: null,
+      completedAt: null,
+      result: null,
     },
   });
+  return updated.count === 1;
 }
 
 /**

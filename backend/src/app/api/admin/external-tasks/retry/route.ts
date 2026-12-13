@@ -20,7 +20,9 @@ export async function POST(request: NextRequest) {
     const { data, error } = await parseBody(request, retrySchema);
     if (error) return error;
 
-    await manualRetryTask(data.taskId);
+    if (!await manualRetryTask(data.taskId)) {
+      return NextResponse.json({ success: false, error: 'Task is missing or not eligible for retry' }, { status: 409 });
+    }
     return NextResponse.json({
       success: true,
       message: 'Task reset to PENDING for retry',

@@ -197,6 +197,17 @@ jobs:
           cache: 'pnpm'
       - name: Install reviewed test dependencies
         run: pnpm --filter @salfanet/backend... install --frozen-lockfile
+      - name: Generate independent schema baseline candidate (review only)
+        run: |
+          mkdir -p /tmp/radius2-schema-evidence
+          pnpm --filter @salfanet/backend exec prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/radius2-schema-evidence/0_init.candidate.sql
+          test -s /tmp/radius2-schema-evidence/0_init.candidate.sql
+          sha256sum /tmp/radius2-schema-evidence/0_init.candidate.sql > /tmp/radius2-schema-evidence/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-schema-baseline-review-only
+          path: /tmp/radius2-schema-evidence/
+          if-no-files-found: error
       - name: Run existing static security contract suites
         run: pnpm --filter @salfanet/backend exec vitest run tests/cron-timezone-hardening.test.ts tests/phase7-database-hardening.test.ts tests/phase8-production-hardening.test.ts tests/pppoe-external-integrity.test.ts tests/radius-integrity.test.ts tests/security-hardening.test.ts tests/invoice-reminder-claim.test.ts
 
