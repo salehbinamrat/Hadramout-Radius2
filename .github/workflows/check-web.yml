@@ -239,7 +239,6 @@ jobs:
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=12
     env:
       DATABASE_URL: mysql://fixture:fixture@127.0.0.1:3306/hadramout_schema_lab
-      SCHEMA_LAB_CONTAINER: ${{ job.services.mariadb.id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -252,8 +251,11 @@ jobs:
       - name: Install locked dependencies
         run: pnpm --filter @salfanet/backend... install --frozen-lockfile
       - name: Prove fresh schema and additive migration replay on disposable MariaDB
+        env:
+          SCHEMA_LAB_CONTAINER: ${{ job.services.mariadb.id }}
         run: bash frontend/vps-install/safe-update/independent-schema-lab.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: radius2-independent-schema-evidence
           path: ${{ runner.temp }}/radius2-schema-lab/

@@ -8,11 +8,14 @@ umask 077
 [ "$(git rev-parse HEAD)" = "${GITHUB_SHA:?}" ] || exit 2
 out="${RUNNER_TEMP:?}/radius2-schema-lab"
 mkdir -p "$out"
+printf '%s\n' "$GITHUB_SHA" >"$out/candidate-commit.txt"
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "FAILED: exit=%s, line=%s\n" "$rc" "$LINENO" >"$out/result.txt"; fi' ERR
 sql() { docker exec -i "$SCHEMA_LAB_CONTAINER" mariadb --batch --skip-column-names -ufixture -pfixture hadramout_schema_lab "$@"; }
 diff_schema() { pnpm --filter @salfanet/backend exec prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code; }
 [ "$(sql -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()")" = 0 ]
 pnpm --filter @salfanet/backend exec prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script >"$out/0_init.candidate.sql"
 test -s "$out/0_init.candidate.sql"
+(cd "$out" && sha256sum 0_init.candidate.sql > SHA256SUMS)
 # Reject destructive SQL in the generated fresh baseline before applying it.
 if grep -Eiq '^[[:space:]]*(DROP|TRUNCATE|DELETE|UPDATE)[[:space:]]' "$out/0_init.candidate.sql"; then exit 1; fi
 sql <"$out/0_init.candidate.sql"
@@ -35,8 +38,6 @@ done
 pnpm --filter @salfanet/backend exec prisma db push --skip-generate
 assert_data
 diff_schema
-(cd "$out" && sha256sum 0_init.candidate.sql > SHA256SUMS)
-printf '%s\n' "$GITHUB_SHA" >"$out/candidate-commit.txt"
 printf '%s\n' 'fresh schema, two additive replays, 64-bit accounting preservation, non-destructive db push and schema parity verified; not an upgrade or production approval' >"$out/result.txt"
 # Publish the exact generated SQL as bounded, machine-readable log records so it can
 # be reviewed and committed without transcribing or modifying generated SQL by hand.
