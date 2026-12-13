@@ -1,6 +1,6 @@
 #!/bin/bash
 # Disposable Debian VM ONLY. All production supervisor phases execute unchanged.
-# Sole substitution: local root-owned fixture approval instead of GitHub release.
+# Legacy substitutes approval only; independent-full also substitutes verified Git transport.
 set -Eeuo pipefail
 umask 077
 [ "$(id -u)" = 0 ] && [ "$(hostname)" = hadramout-reboot-lab ] && [ -f /opt/hadramout-reboot-fixture/isolated-guest ] || exit 2
@@ -17,6 +17,8 @@ expected_tree=29401699b6bbbc1706847c483779b676860a7196
 case "${1:-legacy}" in
 legacy) ;;
 current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;expected_tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
+independent-full) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;target=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
+  expected_tree=$(node -e 'const c=require(process.argv[1]);if(c.baseline.commit!==process.argv[2]||c.workerTarget.commit!==process.argv[3])process.exit(1);process.stdout.write(c.workerTarget.tree)' "$tool/chain.json" "$baseline" "$target");;
 *) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
 esac
 echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
@@ -182,5 +184,5 @@ echo "CHECK: $checkpoint"
 checkpoint=previous-git-identity
 echo "CHECK: $checkpoint"
 [ "$(as_app git -C "${previous[0]}" rev-parse HEAD)" = "$baseline" ]
-echo 'PASS: real full worker staged canonical main target, verified backup and restore, switched and health-checked services, retained old release and fixture data.'
+echo "PASS: real full worker staged verified target ($1), verified backup and restore, switched and health-checked services, retained old release and fixture data."
 echo 'Approval transport is synthetic, not a published release; no real panel request yet.'

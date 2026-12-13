@@ -143,6 +143,27 @@ jobs:
           path: ${{ runner.temp }}/radius2-independent-reboot.json
           if-no-files-found: error
           retention-days: 14
+  debian-independent-full-upgrade-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify independent upgrade chain before allocating VM
+        run: bash frontend/vps-install/safe-update/lab-independent-upgrade-chain.sh "$GITHUB_WORKSPACE" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$GITHUB_SHA" "$RUNNER_TEMP/independent-full-preflight"
+      - name: Install isolated VM tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
+      - name: Exercise actual worker and authenticated admin API with independent releases
+        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh independent-full
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-independent-full-upgrade-evidence
+          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+
   debian-current-host-panel-lab:
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -285,7 +306,7 @@ jobs:
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-independent-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
+    needs: [update-source, debian-update-lab, debian-runtime-lab, debian-independent-runtime-lab, schema-baseline-lab, systemd-request-lab, debian-vm-reboot-lab, debian-independent-reboot-lab, debian-independent-full-upgrade-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, security-contracts]
     steps:
       - uses: actions/checkout@v4
         with:

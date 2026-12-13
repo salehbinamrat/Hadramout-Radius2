@@ -4,7 +4,7 @@ set -Eeuo pipefail
 umask 077
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(id -u)" != 0 ] || exit 2
 readonly upgrade_scenario="${1:-legacy}"
-case "$upgrade_scenario" in legacy|current-host|independent-reboot) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
+case "$upgrade_scenario" in legacy|current-host|independent-reboot|independent-full) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
 echo "VM upgrade_scenario=$upgrade_scenario"
 tool=$(cd "$(dirname "$0")" && pwd -P)
 dir=$(mktemp -d)
@@ -110,7 +110,7 @@ echo "TIMING initial_boot_seconds=$SECONDS"
 wait_cloud_init_ready
 guest 'sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 # Transfer only the reviewed fixture and exact production helpers, no credentials.
-tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs lab-bootstrap-approval.cjs lab-build-diagnostics.sh lab-pnpm-wrapper.sh debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs business-data-fixture.sh host-readiness.sh db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
+tar -C "$tool" -cf fixture.tar lab-git-transport.sh lab-install-git-transport.sh debian-vm-full-worker-guest.sh lab-approval-verifier.mjs lab-bootstrap-approval.cjs lab-build-diagnostics.sh lab-pnpm-wrapper.sh debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs business-data-fixture.sh host-readiness.sh db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
 scp "${ssh_opts[@]}" -P 22227 fixture.tar "$remote:fixture.tar"
 guest 'sudo mkdir -m 700 /opt/hadramout-reboot-fixture && sudo tar -xf fixture.tar -C /opt/hadramout-reboot-fixture && sudo touch /opt/hadramout-reboot-fixture/isolated-guest && rm fixture.tar'
 run_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-reboot-guest.sh $1"; }
@@ -135,7 +135,14 @@ echo 'No real PM2/application/database, approved release or full panel update in
 repo=$(git -C "$tool" rev-parse --show-toplevel)
 candidate=$(git -C "$repo" rev-parse HEAD)
 [[ "$candidate" =~ ^[a-f0-9]{40}$ ]]
-git -C "$repo" bundle create "$dir/source.bundle" HEAD
+if [ "$upgrade_scenario" = independent-full ]; then
+  bash "$tool/lab-independent-upgrade-chain.sh" "$repo" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$candidate" "$dir/chain"
+  cp "$dir/chain/source.bundle" "$dir/source.bundle"
+  scp "${ssh_opts[@]}" -P 22227 "$dir/chain/chain.json" "$remote:chain.json"
+  guest 'sudo install -m 600 chain.json /opt/hadramout-reboot-fixture/chain.json && rm chain.json'
+else
+  git -C "$repo" bundle create "$dir/source.bundle" HEAD
+fi
 git -C "$repo" bundle verify "$dir/source.bundle"
 scp "${ssh_opts[@]}" -P 22227 "$dir/source.bundle" "$remote:source.bundle"
 service_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-service-guest.sh $1"; }
@@ -160,7 +167,10 @@ if [ "$upgrade_scenario" = independent-reboot ]; then
   exit 0
 fi
 
-# Exact real main commits, no production release or approval publication.
+if [ "$upgrade_scenario" = independent-full ]; then
+  guest 'sudo bash /opt/hadramout-reboot-fixture/lab-install-git-transport.sh'
+fi
+# Legacy uses real main; independent-full uses verified local fixture main only.
 phase_start=$SECONDS
 echo "CHECK: bootstrap scenario=$upgrade_scenario accelerator=$accel_mode"
 vm_run_upgrade_phase "$upgrade_scenario" bootstrap
@@ -179,4 +189,7 @@ echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seco
 evidence="$RUNNER_TEMP/hadramout-vm-evidence.json"
 guest 'sudo cat /var/lib/hadramout-update/private/release-candidate-evidence.json' >"$evidence"
 node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));if(v.format!=="hadramout-vm-evidence-v1"||v.productionApproved!==false||v.approvalTransport!=="fixture"||!/^[a-f0-9]{40}$/.test(v.testedCommit)||!/^[a-f0-9]{40}$/.test(v.tree)||!/^[a-f0-9]{64}$/.test(v.archiveSha256))process.exit(1)' "$evidence"
+if [ "$upgrade_scenario" = independent-full ]; then
+  node -e 'const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(process.argv[1]));const c=JSON.parse(fs.readFileSync(process.argv[2]));if(v.testedCommit!==c.panelTarget.commit||v.tree!==c.panelTarget.tree||v.archiveSha256!==c.panelTarget.archiveSha256||v.baselineCommit!==c.workerTarget.commit||v.gitTransport!=="local-bundle-fixture")process.exit(1)' "$evidence" "$dir/chain/chain.json"
+fi
 echo 'PASS: exported non-approval VM evidence after all data checks.'

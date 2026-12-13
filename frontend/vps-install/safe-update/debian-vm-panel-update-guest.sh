@@ -1,6 +1,6 @@
 #!/bin/bash
 # Subsequent update via the REAL authenticated admin API, on disposable guest.
-# Only release transport is synthetic. No production code or release is changed.
+# Independent-full uses isolated Git and approval transport. No production code or release is changed.
 set -Eeuo pipefail
 umask 077
 [ "$(id -u)" = 0 ] && [ "$(hostname)" = hadramout-reboot-lab ] && [ -f /opt/hadramout-reboot-fixture/isolated-guest ] || exit 2
@@ -16,6 +16,9 @@ tree=aea2eeafa9b83c00b16394891dee5a1e9ebb1e97
 case "${1:-legacy}" in
 legacy) ;;
 current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
+independent-full) baseline=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
+  target=$(node -e 'const c=require(process.argv[1]);if(c.workerTarget.commit!==process.argv[2])process.exit(1);process.stdout.write(c.panelTarget.commit)' "$tool/chain.json" "$baseline")
+  tree=$(node -e 'process.stdout.write(require(process.argv[1]).panelTarget.tree)' "$tool/chain.json");;
 *) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
 esac
 echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
@@ -118,7 +121,7 @@ done
 as_app node "$lib/lab-panel-client.mjs" verify "$target" "$digest"
 [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radreply WHERE username='ci_vm_card' AND value='second-panel-fixture'")" = 1 ]
 [ "$(cat /var/data/salfanet/uploads/ci-worker-marker.txt)" = vm-shared-fixture ]
-if [ "${1:-legacy}" = current-host ];then
+if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-full ];then
   shopt -s nullglob
   backups=("$private"/backup-"$baseline"-*)
   previous=("/var/www/.hadramout-previous-$baseline-"*)
@@ -137,4 +140,6 @@ echo 'Lab-only approval transport and separate requesting backend; no browser UI
 # This file intentionally is NOT a production approval manifest.
 node_version=$(as_app node --version)
 if [ "${1:-legacy}" = current-host ];then [ "$node_version" = v22.24.0 ];fi
-printf '{"format":"hadramout-vm-evidence-v1","baselineCommit":"%s","testedCommit":"%s","tree":"%s","archiveSha256":"%s","nodeVersion":"%s","productionApproved":false,"approvalTransport":"fixture"}\n' "$baseline" "$target" "$tree" "$digest" "$node_version" >"$private/release-candidate-evidence.json"
+git_transport=canonical-main
+[ "${1:-legacy}" != independent-full ] || git_transport=local-bundle-fixture
+printf '{"format":"hadramout-vm-evidence-v1","baselineCommit":"%s","testedCommit":"%s","tree":"%s","archiveSha256":"%s","nodeVersion":"%s","productionApproved":false,"approvalTransport":"fixture","gitTransport":"%s"}\n' "$baseline" "$target" "$tree" "$digest" "$node_version" "$git_transport" >"$private/release-candidate-evidence.json"

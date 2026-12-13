@@ -38,6 +38,8 @@ jobs:
           bash -n frontend/vps-install/safe-update/debian-vm-reboot-test.sh
           bash -n frontend/vps-install/safe-update/debian-vm-service-guest.sh
           bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+          bash -n frontend/vps-install/safe-update/lab-install-git-transport.sh
+          bash frontend/vps-install/safe-update/lab-git-transport-test.sh
 
       - name: Test independent upgrade-chain refusal and bundle identity
         run: |

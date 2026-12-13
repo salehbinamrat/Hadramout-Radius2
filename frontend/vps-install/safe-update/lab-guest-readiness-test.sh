@@ -35,12 +35,12 @@ bash -n "$(dirname "$0")/debian-vm-full-worker-guest.sh"
 bash -n "$(dirname "$0")/debian-vm-panel-update-guest.sh"
 service_guest(){ printf 'setup=%s\n' "$1"; }
 guest(){ printf 'guest=%s\n' "$1"; }
-for scenario in legacy current-host independent-reboot; do
+for scenario in legacy current-host independent-reboot independent-full; do
   for accel_mode in tcg kvm; do
     case "$scenario" in
       legacy) expected_setup=setup ;;
       current-host) expected_setup=setup-current ;;
-      independent-reboot) expected_setup=setup-independent ;;
+      independent-reboot|independent-full) expected_setup=setup-independent ;;
     esac
     [ "$(vm_setup_runtime "$scenario")" = "setup=$expected_setup" ]
     if [ "$scenario" = independent-reboot ]; then
