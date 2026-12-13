@@ -32,3 +32,5 @@ jobs:
           bash -n frontend/vps-install/safe-update/independent-schema-lab.sh
           bash -n frontend/vps-install/safe-update/debian-runtime-test.sh
           bash -n frontend/vps-install/safe-update/check-independent-lab-history.sh
+          bash -n frontend/vps-install/safe-update/schema-compat-fixture.sh
+          bash -n frontend/vps-install/safe-update/legacy-switch-test.sh

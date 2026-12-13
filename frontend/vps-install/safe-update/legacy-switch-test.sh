@@ -19,6 +19,9 @@ echo "Building untouched legacy source $baseline"
   pnpm --filter @salfanet/shared-types build
   pnpm --filter @salfanet/backend exec prisma generate
   # Use the same real database schema, but an unreachable DB during build.
+  if [ "${mode:-legacy}" = independent-switch ]; then
+    export NEXT_PUBLIC_HADRAMOUT_BUILD_COMMIT="$baseline"
+  fi
   DATABASE_URL=mysql://build:build@127.0.0.1:1/build pnpm --filter @salfanet/backend build
   DATABASE_URL=mysql://build:build@127.0.0.1:1/build pnpm --filter @salfanet/frontend build
   for part in backend frontend; do
@@ -56,7 +59,13 @@ pm2 delete hadramout-fixture-backend hadramout-fixture-frontend
 PORT=3001 HOSTNAME=127.0.0.1 pm2 start "$app/backend/.next/standalone/backend/server.js" --name hadramout-fixture-backend --cwd "$app/backend/.next/standalone/backend"
 PORT=3000 HOSTNAME=127.0.0.1 pm2 start "$app/frontend/.next/standalone/frontend/server.js" --name hadramout-fixture-frontend --cwd "$app/frontend/.next/standalone/frontend"
 legacy_health() {
-  [ "$(cat "$app/.fixture-build")" = "$baseline" ] &&
+  [ "$(cat "$app/.fixture-build")" = "$baseline" ] || return 1
+  if [ "${mode:-legacy}" = independent-switch ]; then
+    verify_proxy_health "$baseline" "$origin" &&
+    curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:3000/api/hadramout-health |
+      node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{if(JSON.parse(s).commit!==process.argv[1])process.exit(1)}catch{process.exit(1)}})' "$baseline"
+    return $?
+  fi
   verify_proxy_health "" "$origin" &&
   curl --noproxy '*' -fsS --max-time 3 "$origin/api/health" |
     node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.status!=="ok"||"commit" in v)process.exit(1)}catch{process.exit(1)}})'
@@ -120,4 +129,4 @@ assert_starlink_write
 result=$(timeout 5 radtest -t pap hadramout_ci fixture-radius-only 127.0.0.1 0 testing123 2>&1 || true)
 grep -q 'Access-Accept' <<<"$result"
 rm -f "$DIR/fixture-journal"
-echo 'PASS: actual legacy and candidate artifact switch, verified database backup, rollback and reapply; newer RADIUS rows retained. Not a full worker or panel acceptance.'
+echo "PASS: actual $mode baseline and candidate artifact switch, verified database backup, rollback and reapply; newer RADIUS rows retained. Not a full worker or panel acceptance."

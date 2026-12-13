@@ -27,7 +27,7 @@ target=$(git -C "$ROOT" rev-parse HEAD)
 [[ "$target" =~ ^[a-f0-9]{40}$ ]]
 mode="${1:-legacy}"
 case "$mode" in
-  legacy) source "$tool/schema-compat-fixture.sh" ;;
+  legacy|independent-switch) source "$tool/schema-compat-fixture.sh" ;;
   independent-fresh)
     [ "$target" = "${GITHUB_SHA:?exact CI candidate SHA required}" ]
     git -C "$ROOT" show "$target:backend/prisma/schema.prisma" >"$DIR/candidate-schema.prisma"
@@ -144,7 +144,7 @@ result=$(timeout 5 radtest -t pap hadramout_ci incorrect-fixture-password 127.0.
 grep -q 'Access-Reject' <<<"$result"
 echo 'PASS: actual candidate standalone builds, PM2 front/back, Nginx, MariaDB outage/recovery, API auth, and isolated FreeRADIUS accept/reject. Not a full Debian VM upgrade.'
 # The historical upgrade remains mandatory in the separate legacy job.
-if [ "$mode" = legacy ]; then
+if [ "$mode" = legacy ] || [ "$mode" = independent-switch ]; then
   source "$tool/legacy-switch-test.sh"
 else
   echo 'PASS: independent fresh runtime only; no historical upgrade or production approval.'

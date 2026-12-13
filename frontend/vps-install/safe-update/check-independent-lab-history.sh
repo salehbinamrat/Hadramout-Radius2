@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Fail early: missing historical fixture commits are not evidence of a passing upgrade.
 set -euo pipefail
-mode="${1:?runtime, legacy, or current-host}"
+mode="${1:?runtime, independent-runtime, legacy, or current-host}"
 case "$mode" in
   runtime) refs=(6a8104a611262669222a7cf8bb647d1cf0716038) ;;
+  independent-runtime) refs=(3cb06bde855b81ae76a30c7da3f6f982a05fa25f) ;;
   legacy) refs=(6a8104a611262669222a7cf8bb647d1cf0716038 44e86965c5b95971086913b28f897bf9bc97226d 2c24ca2490471ad76e6a59f80472c0f14aaafd84) ;;
   current-host) refs=(c1c75d94aa2f25acd2f2414c9eb381040a3c5414 f60bb83f51360eeedb711c43bfbec4a3f885ae9f) ;;
   *) echo 'Invalid fixture mode' >&2; exit 2 ;;

@@ -67,12 +67,12 @@ jobs:
         with:
           node-version: '24'
           cache: 'pnpm'
-      - name: Verify runtime fixture history before build
-        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh runtime
+      - name: Verify qualified independent baseline before build
+        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh independent-runtime
       - name: Install pinned PM2 for isolated runtime
         run: npm install --global pm2@6.0.8 --no-audit --no-fund
-      - name: Build candidate, exercise services and rehearse legacy release switching
-        run: bash frontend/vps-install/safe-update/debian-runtime-test.sh
+      - name: Build exact independent releases and prove switch, rollback and reapply
+        run: bash frontend/vps-install/safe-update/debian-runtime-test.sh independent-switch
 
   debian-independent-runtime-lab:
     runs-on: ubuntu-latest

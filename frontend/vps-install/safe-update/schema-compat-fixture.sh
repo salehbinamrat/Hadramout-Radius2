@@ -3,7 +3,12 @@
 [ "${GITHUB_ACTIONS:-}" = true ] && [ -f /etc/debian_version ] && [ "$(id -u)" = 0 ] || exit 2
 [ -n "${DIR:-}" ] && [ -n "${ROOT:-}" ] && [ -n "${target:-}" ] || exit 2
 [ "$(ps -p 1 -o comm=)" != systemd ] && [ ! -e /var/www/salfanet-radius ] || exit 2
-baseline=6a8104a611262669222a7cf8bb647d1cf0716038
+case "${mode:-legacy}" in
+  legacy) baseline=6a8104a611262669222a7cf8bb647d1cf0716038 ;;
+  independent-switch) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f ;;
+  *) echo 'Unsupported schema compatibility scenario' >&2; exit 2 ;;
+esac
+[ "$baseline" != "$target" ]
 git -C "$ROOT" cat-file -e "$baseline^{commit}"
 git -C "$ROOT" merge-base --is-ancestor "$baseline" "$target"
 # No changes to any other schema/FreeRADIUS artifact, even in the fixture.
@@ -13,6 +18,9 @@ git -C "$ROOT" show "$target:backend/prisma/schema.prisma" >"$DIR/candidate-sche
 cmp "$DIR/candidate-schema.prisma" "$ROOT/backend/prisma/schema.prisma"
 schema_mode=unchanged
 if ! cmp -s "$DIR/legacy-schema.prisma" "$DIR/candidate-schema.prisma"; then
+  # The independent baseline has a qualified migration chain. Do not permit
+  # any schema change in this first independent switch/rollback scenario.
+  [ "${mode:-legacy}" = legacy ] || { echo 'FAIL: independent switch requires unchanged schema' >&2; exit 1; }
   # Only this exact additive model is eligible for the SL1 compatibility lab.
   # Unknown edits, destructive changes and different models remain rejected.
   cp "$DIR/legacy-schema.prisma" "$DIR/expected-schema.prisma"
