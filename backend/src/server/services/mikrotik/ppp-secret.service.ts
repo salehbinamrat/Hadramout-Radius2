@@ -1,7 +1,7 @@
 import 'server-only'
 import { RouterOSAPI } from 'node-routeros'
 import { prisma } from '@/server/db/client'
-import { evaluateLocalPppSecretWriteGuard } from '@/lib/mikrotik-voucher-guard'
+import { evaluateLocalPppSecretWriteGuard, isExplicitLocalAuthMode } from '@/lib/mikrotik-voucher-guard'
 
 export interface PppSecretParams {
   username: string
@@ -414,8 +414,8 @@ export async function getMikrotikProfileName(profileId: string): Promise<string 
 /**
  * Decide whether to create PPP secret based on router authMode.
  * Returns: { shouldCreate, disabled }
- * - local/null → create enabled (secret is primary auth)
- * - radius     → create disabled (secret is backup, RADIUS is primary)
+ * - explicit local → may create enabled (account ownership is checked at the write boundary)
+ * - radius / unknown → never create a local secret
  */
 export function shouldCreatePppSecret(authMode: string | null | undefined): { shouldCreate: boolean; disabled: boolean } {
   // Central P0 Policy: Only routers explicitly configured as 'local' may create /ppp/secret.

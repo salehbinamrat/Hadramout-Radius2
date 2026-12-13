@@ -121,7 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Salfanet Admin'),
+        title: const Text('حضرموت راديوس — الإدارة'),
         actions: [
           const GuideAction(),
           IconButton(
@@ -241,7 +241,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _QuickActions(actions: extraActions),
           ],
           const SizedBox(height: Gap.md),
-          const SectionHeader('Perlu Tindakan'),
+          const SectionHeader('تحتاج إلى متابعة'),
           _RowsCard(
             dividerIndent: 68,
             children: [
@@ -261,7 +261,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   label: 'الفاتورة غير مدفوع',
                   hint: upcoming.isEmpty
                       ? 'لا يوجد الذي jatuh tempo هذا الأسبوع'
-                      : '${upcoming.length >= 20 ? '20+' : upcoming.length} jatuh tempo dalam 7 hari atau sudah lewat',
+                      : '${upcoming.length >= 20 ? '20+' : upcoming.length} مستحقة خلال 7 أيام أو متأخرة',
                   count: s.unpaidInvoicesCount,
                   onTap: _openInvoices,
                 ),
@@ -301,7 +301,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           if (upcoming.isNotEmpty) ...[
             const SizedBox(height: Gap.xl),
-            SectionHeader('تاريخ الاستحقاق 7 Hari', action: 'Semua فاتورة', onAction: _openInvoices),
+            SectionHeader('استحقاقات الأيام السبعة', action: 'جميع الفواتير', onAction: _openInvoices),
             _RowsCard(
               children: [
                 for (final inv in upcoming.take(5))
@@ -316,7 +316,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (dash.payments.isNotEmpty) ...[
             const SizedBox(height: Gap.xl),
             SectionHeader(
-              'Pembayaran Terbaru',
+              'أحدث المدفوعات',
               action: 'الفاتورة lunas',
               onAction: () => _openInvoices(status: 'PAID'),
             ),
@@ -366,7 +366,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.confirmation_number_rounded,
                   tone: Tone.violet,
                   value: '${s.unusedVouchers}',
-                  label: 'Stok voucher',
+                  label: 'مخزون الكروت',
                   detail: 'لم dipakai',
                   onTap: () => _open(CrudListScreen(config: vouchersConfig())),
                 ),
@@ -377,7 +377,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.verified_user_rounded,
                   tone: s.radiusRejectToday > s.radiusAcceptToday ? Tone.danger : Tone.accent,
                   value: '${s.radiusAcceptToday}',
-                  label: 'Login RADIUS',
+                  label: 'مصادقات RADIUS',
                   detail: 'Hari ini · ${s.radiusRejectToday} ditolak',
                   onTap: () => _open(CrudListScreen(config: authLogConfig())),
                 ),
@@ -408,7 +408,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           if (s.agentSales.isNotEmpty) ...[
             const SizedBox(height: Gap.xl),
-            SectionHeader('Penjualan Agent', action: 'Laporan agent', onAction: () => _open(const AgentReportScreen())),
+            SectionHeader('مبيعات الوكلاء', action: 'Laporan agent', onAction: () => _open(const AgentReportScreen())),
             _RowsCard(
               children: [
                 _TotalRow(label: '${s.agentSalesCount} voucher terjual ${s.periodLabel}', value: formatCurrency(s.agentSalesRevenue)),
@@ -440,13 +440,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           if (dash.incomeExpense.any((m) => numOf(m, 'income') != 0 || numOf(m, 'expense') != 0)) ...[
             const SizedBox(height: Gap.xl),
-            SectionHeader('Kas 6 Bulan', action: 'سجل المعاملات', onAction: () => _open(const KeuanganScreen())),
+            SectionHeader('الحركة المالية لستة أشهر', action: 'سجل المعاملات', onAction: () => _open(const KeuanganScreen())),
             _RowsCard(children: [for (final m in dash.incomeExpense.reversed) _LedgerRow(month: m)]),
           ],
 
           if (s.activities.isNotEmpty) ...[
             const SizedBox(height: Gap.xl),
-            SectionHeader('Aktivitas Terbaru', action: 'Lihat semua', onAction: () => _open(const ActivityLogScreen())),
+            SectionHeader('أحدث الأنشطة', action: 'Lihat semua', onAction: () => _open(const ActivityLogScreen())),
             _RowsCard(
               dividerIndent: Gap.lg,
               children: [
@@ -856,10 +856,10 @@ class _DueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final days = numOf(invoice, 'daysUntilDue').toInt();
     final (label, tone) = days < 0
-        ? ('Lewat ${-days} hari', Tone.danger)
+        ? ('متأخر منذ ${-days} أيام', Tone.danger)
         : days == 0
-        ? ('Hari ini', Tone.warning)
-        : ('$days hari lagi', Tone.neutral);
+        ? ('اليوم', Tone.warning)
+        : ('بعد $days أيام', Tone.neutral);
     return _PlainRow(
       title: str(invoice, 'customerName') ?? '-',
       subtitle: '${str(invoice, 'invoiceNumber') ?? '-'} · ${formatCurrency(numOf(invoice, 'amount'))}',

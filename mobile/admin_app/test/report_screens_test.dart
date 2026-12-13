@@ -4,6 +4,7 @@ import 'package:admin_app/core/api/api_client.dart';
 import 'package:admin_app/core/crud/crud_list_screen.dart';
 import 'package:admin_app/core/theme/app_theme.dart';
 import 'package:admin_app/features/reports/report_screens.dart';
+import 'package:admin_app/features/network_hub/network_hub_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -146,22 +147,6 @@ class _Fixtures implements HttpClientAdapter {
       ],
       'stats': {},
     },
-    '/api/network/trace' => uri.queryParameters['type'] == 'device'
-        ? {'deviceType': 'ODC', 'deviceId': 'd1', 'spliceCount': 0, 'splices': []}
-        : {
-            'startCore': {'id': 'c1', 'tubeNumber': 1, 'coreNumber': 3, 'cableId': 'k1', 'cableName': 'Feeder Utara'},
-            'steps': [
-              {'order': 1, 'type': 'DEVICE', 'deviceType': 'JOINT_CLOSURE', 'deviceId': 'j1', 'deviceName': _long, 'tubeNumber': 1, 'coreNumber': 3, 'spliceType': 'FUSION', 'attenuation': 0.1, 'cumulativeAttenuation': 0.45, 'notes': ''},
-            ],
-            'totalAttenuation': 0.45,
-            'signalBudget': {'oltTxPower': 3, 'totalAttenuation': 0.45, 'expectedSignal': 2.55, 'onuSensitivity': -28, 'safetyMargin': 3, 'isWithinBudget': true, 'margin': 27.55},
-            'visitedDevices': ['j1'],
-          },
-    '/api/network/cores' => {
-      'cores': [
-        {'id': 'c1', 'coreNumber': 3, 'colorName': 'Hijau', 'status': 'AVAILABLE', 'tube': {'tubeNumber': 1, 'cable': {'code': 'FDR-01'}}},
-      ],
-    },
     _ => {'error': 'no fixture for ${uri.path}'},
   };
 
@@ -272,20 +257,17 @@ void main() {
         expect(find.text('081200000000'), findsOneWidget);
       });
 
-      testWidgets('Trace Fiber empty state, then a core trace at $label', (tester) async {
-        await pump(tester, const FiberTraceScreen(), theme.value, width);
-        expect(find.text('Pilih core atau perangkat'), findsOneWidget);
-        await tester.tap(find.text('Telusuri'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.ancestor(of: find.text('Core *'), matching: find.byType(InputDecorator)));
-        await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('FDR-01 T1 C3').last);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Telusuri').last);
-        await tester.pumpAndSettle();
-        expect(fixtures.requests.last.queryParameters, containsPair('coreId', 'c1'));
-        expect(find.text('0.45 dB'), findsWidgets);
-        expect(find.text('Telusuri lagi'), findsOneWidget);
+      testWidgets('Network hub exposes only supported routes and no fiber operations at $label', (tester) async {
+        await pump(tester, const NetworkHubScreen(), theme.value, width);
+        expect(find.text('خريطة الشبكة'), findsOneWidget);
+        expect(find.text('Sesi Online'), findsOneWidget);
+        expect(find.text('Router / NAS'), findsOneWidget);
+        expect(find.byType(ListTile), findsNWidgets(3));
+        for (final oldLabel in ['Trace Fiber', 'Telusuri Fiber', 'ODC', 'ODP', 'Core Fiber']) {
+          expect(find.text(oldLabel), findsNothing);
+        }
+        expect(fixtures.requests.where((uri) => RegExp(r'/api/network/(trace|cores|cables|splices|odcs|odps)').hasMatch(uri.path)), isEmpty);
+        expect(tester.takeException(), isNull);
       });
     }
   }

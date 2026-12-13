@@ -17,6 +17,7 @@ import { createAgentNotificationAndPush } from '@/server/services/agent-notifica
 import { formatInTimeZone } from 'date-fns-tz';
 import { WIB_TIMEZONE } from '@/lib/timezone';
 import type { Session } from 'next-auth';
+import type { Prisma } from '@prisma/client';
 
 // ─── Code generation helpers ──────────────────────────────────────────────────
 
@@ -268,7 +269,7 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
 
   const batchCode = normalizedBatchInput || generateBatchCode();
   const codes = new Set<string>();
-  const voucherData = [];
+  const voucherData: Prisma.hotspotVoucherCreateManyInput[] = [];
 
   for (let i = 0; i < quantity; i++) {
     let code = '';

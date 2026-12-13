@@ -139,3 +139,61 @@ test('accounting retries expired vouchers, targets exact active session and refu
   assert.equal((await route.POST(request)).status, 503);
   assert.equal(calls.length, 2); assert.equal(updates, 3);
 });
+
+
+test('PPP service helpers reject non-local modes and the real write boundary rejects RADIUS accounts', async () => {
+  let connected = false;
+  const database = {
+    router: {findUnique: async () => ({id:'nas-1', name:'fixture', authMode:'local', isActive:true, ipAddress:'192.0.2.1', username:'fixture', password:'fixture'})},
+    radcheck: {findFirst: async () => ({id:1})},
+    hotspotVoucher: {findUnique: async () => null},
+    pppoeUser: {findUnique: async () => ({id:'u1', routerId:'nas-1', syncedToRadius:true, connectionType:'PPPOE'})},
+  };
+  const service = load('backend/src/server/services/mikrotik/ppp-secret.service.ts', {
+    'node-routeros': {RouterOSAPI: class {constructor(){connected = true; throw new Error('unexpected RouterOS connection');}}},
+    '@/server/db/client': {prisma: database}, '@/lib/mikrotik-voucher-guard': guard,
+  });
+  for (const mode of ['radius', null, undefined, '', 'unknown']) {
+    assert.equal(service.shouldCreatePppSecret(mode).shouldCreate, false);
+    assert.equal(service.shouldManagePppSecretForSuspend(mode), false);
+  }
+  assert.equal(service.shouldCreatePppSecret('local').shouldCreate, true);
+  assert.equal(service.shouldManagePppSecretForSuspend('local'), true);
+  for (const action of ['create','update','delete','enable','disable','rename']) {
+    const result = await service.managePppSecret('nas-1', action, {username:'radius-fixture', accountAuthType:'radius'});
+    assert.equal(result.success, false);
+  }
+  assert.equal(connected, false);
+});
+
+test('CoA availability uses a bounded shell-free executable probe and fails closed', async () => {
+  const calls = [];
+  let failed = false;
+  const service = load('backend/src/server/services/radius/coa.service.ts', {
+    child_process: {execFile: async (...args) => { calls.push(args); if (failed) throw new Error('ENOENT'); return {stdout:'radclient version', stderr:''}; }},
+    util: {promisify: fn => fn}, 'fs/promises': {writeFile: async () => {}, unlink: async () => {}},
+  });
+  assert.equal(await service.isRadclientAvailable(), true);
+  assert.equal(calls[0][0], 'radclient');
+  assert.equal(calls[0][1].join(','), '-v');
+  assert.equal(calls[0][2].timeout, 3000);
+  failed = true;
+  assert.equal(await service.isRadclientAvailable(), false);
+});
+
+test('payroll approval remains an atomic APPROVED-to-PAID transition; duplicate pay is rejected', async () => {
+  let state = 'APPROVED', audits = 0;
+  const route = load('backend/src/app/api/admin/payroll/periods/[id]/pay/route.ts', {
+    'next/server': {NextResponse: reply},
+    '@/server/middleware/api-auth': {requirePermission: async permission => {assert.equal(permission,'payroll.approve');return {authorized:true,userId:'fixture'};}},
+    '@/server/db/client': {prisma:{payrollPeriod:{findUnique: async () => ({month:'2026-12',_count:{payslips:1}}),updateMany: async ({where,data}) => {
+      assert.equal(where.status,'APPROVED'); assert.equal(data.status,'PAID'); assert.ok(data.paidAt instanceof Date); assert.equal('approvedAt' in data,false);
+      if (state !== where.status) return {count:0}; state=data.status;return {count:1};
+    }}}},
+    '@/server/services/kepegawaian.service': {auditKepegawaian: async () => {audits++;}},
+  });
+  const result = await route.POST({}, {params:Promise.resolve({id:'fixture'})});
+  assert.equal(result.status,200);
+  assert.equal((await route.POST({}, {params:Promise.resolve({id:'fixture'})})).status,409);
+  assert.equal(audits,1);
+});

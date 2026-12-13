@@ -404,7 +404,7 @@ export async function applyProfileChangeToActiveSessions(
  */
 export async function isRadclientAvailable(): Promise<boolean> {
   try {
-    await execAsync('which radclient');
+    await execFileAsync('radclient', ['-v'], { timeout: 3000 });
     return true;
   } catch {
     return false;

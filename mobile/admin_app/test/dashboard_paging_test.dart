@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:admin_app/core/api/api_client.dart';
+import 'package:admin_app/core/formatters.dart';
 import 'package:admin_app/core/crud/crud_list_screen.dart';
 import 'package:admin_app/core/theme/app_theme.dart';
 import 'package:admin_app/features/auth/auth_provider.dart';
@@ -174,20 +175,20 @@ void main() {
         await _shot(tester, 'dashboard-${width.toInt()}-${theme.key}');
         for (final text in [
           'Rp 182.750.000',
-          'Perlu Tindakan',
-          '3 jatuh tempo dalam 7 hari atau sudah lewat',
-          'Jatuh Tempo 7 Hari',
-          'Lewat 8 hari',
-          'Hari ini',
-          '3 hari lagi',
-          'Pembayaran Terbaru',
-          'Stok voucher',
-          'Login RADIUS',
-          'Penjualan Agent',
-          'Pelanggan Baru · 1',
-          'Kas 6 Bulan',
-          '−Rp 30.000.000',
-          'Aktivitas Terbaru',
+          'تحتاج إلى متابعة',
+          '3 مستحقة خلال 7 أيام أو متأخرة',
+          'استحقاقات الأيام السبعة',
+          'متأخر منذ 8 أيام',
+          'اليوم',
+          'بعد 3 أيام',
+          'أحدث المدفوعات',
+          'مخزون الكروت',
+          'مصادقات RADIUS',
+          'مبيعات الوكلاء',
+          'مشتركون جدد · 1',
+          'الحركة المالية لستة أشهر',
+          '−${formatCurrency(30000000)}',
+          'أحدث الأنشطة',
         ]) {
           expect(find.text(text), findsWidgets, reason: text);
         }

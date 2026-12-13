@@ -67,6 +67,8 @@ jobs:
         with:
           node-version: '24'
           cache: 'pnpm'
+      - name: Verify runtime fixture history before build
+        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh runtime
       - name: Install pinned PM2 for isolated runtime
         run: npm install --global pm2@6.0.8 --no-audit --no-fund
       - name: Build candidate, exercise services and rehearse legacy release switching
@@ -88,6 +90,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify legacy fixture history before allocating a VM
+        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh legacy
       - name: Install isolated virtual machine tools
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
       - name: Verify VM reboot recovery, staged worker and subsequent admin API update
@@ -106,6 +110,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify current-host fixture history before allocating a VM
+        run: bash frontend/vps-install/safe-update/check-independent-lab-history.sh current-host
       - name: Install isolated virtual machine tools
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
       - name: Qualify screenshot baseline to exact newer main via real authenticated panel
@@ -133,12 +139,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
       - name: Check display branding and portable voucher design validation
         run: node --test frontend/scripts/check-hadramout-branding.mjs frontend/scripts/voucher-design-file.test.mjs
-      - uses: pnpm/action-setup@v4
       - name: Install frontend and shared types dependencies
         run: pnpm --filter @salfanet/frontend... --filter @salfanet/shared-types... install --frozen-lockfile
       - name: Parse frontend TS and TSX before production build
@@ -175,10 +183,42 @@ jobs:
       - name: Build backend
         run: pnpm --filter @salfanet/backend build
 
+  # Temporary, read-only dependency preparation. It cannot satisfy backend-build:
+  # the reviewed generated lockfile must be committed before normal frozen CI passes.
+  prepare-security-test-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - name: Resolve exact Vitest dependency in disposable checkout
+        run: pnpm --filter @salfanet/backend add --save-dev --save-exact --lockfile-only vitest@5.1.2
+      - name: Validate generated dependency lock with frozen install
+        run: |
+          pnpm --filter @salfanet/backend... install --frozen-lockfile
+          pnpm --filter @salfanet/backend exec vitest --version
+          git diff --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radius2-reviewed-lock-input
+          path: |
+            backend/package.json
+            pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run existing static security contract suites
+        run: pnpm --filter @salfanet/backend exec vitest run tests/cron-timezone-hardening.test.ts tests/phase7-database-hardening.test.ts tests/phase8-production-hardening.test.ts tests/pppoe-external-integrity.test.ts tests/radius-integrity.test.ts tests/security-hardening.test.ts
+
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build]
+    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build, prepare-security-test-lock]
     steps:
       - uses: actions/checkout@v4
         with:

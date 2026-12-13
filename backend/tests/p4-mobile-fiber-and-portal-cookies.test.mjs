@@ -13,6 +13,7 @@ test('Dedicated Flutter Fiber/OLT/GenieACS screens are deleted', () => {
   assert.equal(exists('mobile/admin_app/lib/features/resources/olt_resources.dart'), false);
   assert.equal(exists('mobile/admin_app/lib/features/resources/genieacs_resources.dart'), false);
   assert.equal(exists('mobile/technician_app/lib/features/genieacs'), false);
+  assert.doesNotMatch(read('mobile/admin_app/lib/features/reports/report_screens.dart'), /class FiberTraceScreen|\/api\/network\/(?:trace|cores)/);
 });
 
 test('Flutter Admin and Technician menus contain no Fiber/OLT/ODC/ODP/GenieACS options', () => {

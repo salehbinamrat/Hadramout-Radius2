@@ -12,13 +12,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const period = await prisma.payrollPeriod.findUnique({ where: { id }, include: { _count: { select: { payslips: true } } } });
     if (!period) return NextResponse.json({ error: 'Periode غير موجود' }, { status: 404 });
     if (period._count.payslips === 0) return NextResponse.json({ error: 'Periode belum berisi slip. Hitung gaji dulu' }, { status: 409 });
-    const user = authCheck.session.user as { username?: string } | undefined;
     const now = new Date();
     const res = await prisma.payrollPeriod.updateMany({
       where: { id, status: 'APPROVED' },
-      data: 'PAID' === 'APPROVED'
-        ? { status: 'APPROVED', approvedBy: user?.username || authCheck.userId, approvedAt: now }
-        : { status: 'PAID', paidAt: now },
+      data: { status: 'PAID', paidAt: now },
     });
     if (res.count === 0) return NextResponse.json({ error: 'Status periode تغيّرت مسبقاً. إعادة تحميل halaman' }, { status: 409 });
     await auditKepegawaian({ authCheck, req, action: 'UPDATE', description: `Periode gaji ${period.month} menjadi PAID`, metadata: { periodId: id } });
