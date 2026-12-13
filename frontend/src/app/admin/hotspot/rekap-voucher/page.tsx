@@ -16,7 +16,7 @@ interface RekapVoucher {
   agent: { id: string; name: string; phone: string } | null;
   profile: { id: string; name: string; sellingPrice?: number; costPrice?: number; resellerFee?: number };
   router: { id: string; name: string } | null;
-  totalالكمية: number;
+  totalQty: number;
   stock: number;
   active: number;
   expired: number;

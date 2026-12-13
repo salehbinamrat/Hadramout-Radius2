@@ -9,6 +9,8 @@ on:
       - 'backend/src/server/auth/mobile-otp.ts'
       - 'backend/src/lib/mobile-auth.ts'
       - 'backend/tests/customer-app-lab-seed.mjs'
+      - 'backend/tests/cron-secret.test.ts'
+      - 'backend/src/app/api/cron/**'
       - '.github/workflows/customer-native-backend-lab.yml'
 permissions:
   contents: read
@@ -65,6 +67,8 @@ jobs:
           done
           test "$ready" = 1
           echo "PASS: real backend /api/health confirms database and exact candidate commit"
+          # Real HTTP auth checks must run only after exact candidate readiness.
+          CRON_API_URL=http://127.0.0.1:3001 pnpm --filter @salfanet/backend exec tsx --test tests/cron-secret.test.ts
           cd mobile/customer_app
           flutter pub get
           flutter test test/customer_backend_lab_test.dart

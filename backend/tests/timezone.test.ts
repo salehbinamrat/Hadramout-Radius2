@@ -2,7 +2,7 @@
  * Timezone Utility Tests
  *
  * Tests that timezone functions produce correct results for:
- * - Asia/Jakarta (WIB, UTC+7)
+ * - Asia/Aden (UTC+3, default), Asia/Jakarta (UTC+7)
  * - UTC
  * - Company timezone (dynamic)
  *
@@ -33,10 +33,8 @@ async function testNowWIB() {
 
   const now = nowWIB();
   const realNow = Date.now();
-  const offsetMs = getTimezoneOffsetMs();
-
-  // nowWIB should be approximately realNow + offsetMs
-  assertApprox(now.getTime(), realNow + offsetMs, 1000, 'nowWIB() ≈ Date.now() + timezone offset');
+  // The storage contract is a real UTC instant, not a shifted wall clock.
+  assertApprox(now.getTime(), realNow, 1000, 'nowWIB() returns true UTC');
 
   // Should be a valid Date
   assert(!isNaN(now.getTime()), 'nowWIB() returns valid Date');
@@ -49,13 +47,13 @@ async function testParseDateAsWIB() {
   const d1 = parseDateAsWIB('2026-01-15');
   assert(d1.getUTCFullYear() === 2026, 'Year is 2026');
   assert(d1.getUTCMonth() === 0, 'Month is January (0)');
-  assert(d1.getUTCDate() === 15, 'Day is 15');
-  assert(d1.getUTCHours() === 0, 'Hour is 0');
+  assert(d1.getUTCDate() === 14, 'Aden midnight is on the previous UTC day');
+  assert(d1.getUTCHours() === 21, 'Aden midnight is 21:00 UTC');
   assert(d1.getUTCMinutes() === 0, 'Minute is 0');
 
   // DateTime string without timezone → treated as WIB
   const d2 = parseDateAsWIB('2026-01-15T10:30:00');
-  assert(d2.getUTCHours() === 10, 'Hour is 10 (WIB values in UTC)');
+  assert(d2.getUTCHours() === 7, 'Aden 10:30 is 07:30 UTC');
   assert(d2.getUTCMinutes() === 30, 'Minute is 30');
 
   // DateTime with Z → already UTC
@@ -69,7 +67,7 @@ async function testFormatWIB() {
   // Format a known date
   const d = new Date('2026-01-15T10:30:00.000Z'); // WIB values in UTC
   const formatted = formatWIB(d, 'yyyy-MM-dd HH:mm');
-  assert(formatted === '2026-01-15 10:30', `formatWIB returns correct format (got: ${formatted})`);
+  assert(formatted === '2026-01-15 13:30', `formatWIB returns correct format (got: ${formatted})`);
 
   // Null/undefined → '-'
   assert(formatWIB(null) === '-', 'formatWIB(null) returns "-"');
@@ -117,10 +115,10 @@ async function testStartAndEndOfDay() {
   const start = startOfDayWIBtoUTC(date);
   const end = endOfDayWIBtoUTC(date);
 
-  assert(start.getUTCHours() === 0 && start.getUTCMinutes() === 0, 'Start of day is 00:00');
-  assert(start.getUTCDate() === 15, 'Start of day is 15th');
-  assert(end.getUTCHours() === 23 && end.getUTCMinutes() === 59, 'End of day is 23:59');
-  assert(end.getUTCDate() === 15, 'End of day is 15th');
+  assert(start.toISOString() === '2026-06-14T21:00:00.000Z', 'Aden day starts at 21:00 UTC on the previous day');
+  assert(end.toISOString() === '2026-06-15T20:59:59.999Z', 'Aden day ends at 20:59:59.999 UTC');
+  assert(end.getTime() - start.getTime() === 86400000 - 1, 'Full 24-hour local day');
+  assert(formatWIB(start, 'yyyy-MM-dd HH:mm') === '2026-06-15 00:00', 'Round-trip local midnight');
 }
 
 async function testTimezoneSwitching() {
@@ -128,7 +126,8 @@ async function testTimezoneSwitching() {
 
   // Default timezone
   const defaultTz = getCurrentTimezone();
-  assert(defaultTz === 'Asia/Jakarta', `Default timezone is Asia/Jakarta (got: ${defaultTz})`);
+  assert(defaultTz === 'Asia/Aden', `Default timezone is Asia/Aden (got: ${defaultTz})`);
+  assert(getTimezoneOffsetMs() === 3 * 3600000, 'Aden offset is +3h');
 
   // Switch to UTC
   setCurrentTimezone('UTC');
@@ -163,8 +162,8 @@ async function main() {
     failed++;
   }
 
-  // Reset timezone
-  setCurrentTimezone('Asia/Jakarta');
+  // Reset to the project's approved default.
+  setCurrentTimezone('Asia/Aden');
 
   console.log('\n═══════════════════════════════════════════════════════════');
   console.log(`  Results: ${passed} passed, ${failed} failed`);

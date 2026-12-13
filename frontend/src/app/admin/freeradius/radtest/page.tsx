@@ -55,10 +55,13 @@ export default function RadTestPage() {
         }
     };
 
-    const copyDiagnosticOutput = () => {
-        if (result?.rawOutput) {
-            navigator.clipboard.writeText(result.rawOutput);
-            addToast({ type: 'success', title: 'Copied!', duration: 1500 });
+    const copyDiagnosticOutput = async () => {
+        if (!result?.rawOutput) return;
+        try {
+            await navigator.clipboard.writeText(result.rawOutput);
+            addToast({ type: 'success', title: 'تم النسخ', duration: 1500 });
+        } catch {
+            addToast({ type: 'error', title: 'تعذر نسخ نتائج التشخيص' });
         }
     };
 
@@ -198,7 +201,7 @@ export default function RadTestPage() {
                                     {showRaw ? 'عرض النتيجة' : 'عرض التشخيص الآمن'}
                                 </button>
                                 <button
-                                    onClick={copyRawOutput}
+                                    onClick={copyDiagnosticOutput}
                                     className="p-1.5 hover:bg-muted rounded transition-colors"
                                     title={t('radius.copy')}
                                 >

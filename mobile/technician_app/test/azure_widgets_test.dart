@@ -12,9 +12,9 @@ Widget _host(Widget child, {ThemeData? theme, double width = 320, double scale =
     );
 
 void main() {
-  test('Azure Ocean palette', () {
-    expect(AppTheme.light.colorScheme.primary, const Color(0xFF465FFF));
-    expect(AppTheme.light.scaffoldBackgroundColor, const Color(0xFFF1F4FC));
+  test('Hadramout burgundy palette', () {
+    expect(AppTheme.light.colorScheme.primary, const Color(0xFF800020));
+    expect(AppTheme.light.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
     expect(AppTheme.dark.scaffoldBackgroundColor, const Color(0xFF0B1220));
   });
 
@@ -37,9 +37,9 @@ void main() {
     });
   }
 
-  testWidgets('StatusBadge shows Indonesian label', (tester) async {
+  testWidgets('StatusBadge shows Arabic payment label', (tester) async {
     await tester.pumpWidget(_host(const StatusBadge('paid')));
-    expect(find.text('Lunas'), findsOneWidget);
+    expect(find.text('مدفوع'), findsOneWidget);
   });
 
   testWidgets('CardTile renders title, subtitle and handles tap', (tester) async {

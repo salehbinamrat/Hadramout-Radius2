@@ -2,10 +2,12 @@
  * CRON_SECRET Security Tests
  *
  * Tests CRON_SECRET validation in the cron API route.
- * Must run on VPS where backend is accessible.
+ * Requires a running isolated backend with a configured CRON_SECRET. Never reads a production .env file.
  *
  * Run with: npx tsx tests/cron-secret.test.ts
  */
+
+import { timingSafeEqual } from 'node:crypto';
 
 let passed = 0;
 let failed = 0;
@@ -25,7 +27,7 @@ function safeCompare(a: string, b: string): boolean {
   // Fail-closed: reject empty strings regardless of match.
   if (!a || !b || a.length === 0 || b.length === 0) return false;
   if (a.length !== b.length) return false;
-  const { timingSafeEqual } = require('crypto');
+  // Uses the same Node timing-safe primitive as the production route.
   try {
     return timingSafeEqual(Buffer.from(a), Buffer.from(b));
   } catch {
@@ -62,19 +64,8 @@ async function testCronAPIWithCorrectSecret() {
   console.log('\n--- Test: API with correct CRON_SECRET ---');
 
   const apiUrl = process.env.CRON_API_URL || 'http://localhost:3001';
-  // Read secret from .env file
-  const fs = require('fs');
-  let secret = '';
-  try {
-    const envContent = fs.readFileSync('/var/www/salfanet-radius/backend/.env', 'utf-8');
-    const match = envContent.match(/CRON_SECRET=(.+)/);
-    if (match) secret = match[1].trim().replace(/["']/g, '');
-  } catch { /* not on VPS */ }
-
-  if (!secret) {
-    console.log('  ⏭️ SKIP: Not running on VPS (no .env found)');
-    return;
-  }
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !process.env.CRON_API_URL) throw new Error('CRON_SECRET and CRON_API_URL must be configured for the isolated integration lab');
 
   const response = await fetch(`${apiUrl}/api/cron`, {
     method: 'POST',

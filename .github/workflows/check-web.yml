@@ -167,7 +167,7 @@ jobs:
       - name: Generate Prisma client
         run: pnpm --filter @salfanet/backend exec prisma generate
       - name: Test Starlink diagnostics and voucher JSON contracts
-        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts tests/radtest-response.test.ts tests/session-export-policy.test.ts tests/cron-secret.test.ts tests/timezone.test.ts
+        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts tests/radtest-response.test.ts tests/session-export-policy.test.ts tests/timezone.test.ts
       - name: Run central RADIUS security and behavioral regressions from repository root
         run: node --test backend/tests/p0-hardening-suite.test.mjs backend/tests/p0-behavioral-radius-and-vouchers.test.mjs backend/tests/p1-hardening-suite.test.mjs backend/tests/p2-hardening-suite.test.mjs backend/tests/p3-arabic-and-latin-inputs.test.mjs backend/tests/p4-mobile-fiber-and-portal-cookies.test.mjs backend/tests/p0-stabilization.test.mjs backend/tests/mobile-connection-security.test.mjs
       - name: Typecheck backend
