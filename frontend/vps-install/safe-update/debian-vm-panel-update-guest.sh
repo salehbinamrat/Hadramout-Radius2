@@ -18,19 +18,27 @@ tree=aea2eeafa9b83c00b16394891dee5a1e9ebb1e97
 case "${1:-legacy}" in
 legacy) ;;
 current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
-independent-full) baseline=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
+independent-full|canonical-full) baseline=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
   target=$(node -e 'const c=require(process.argv[1]);if(c.workerTarget.commit!==process.argv[2])process.exit(1);process.stdout.write(c.panelTarget.commit)' "$tool/chain.json" "$baseline")
   tree=$(node -e 'process.stdout.write(require(process.argv[1]).panelTarget.tree)' "$tool/chain.json");;
-independent-current) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f
+independent-current|canonical-current) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f
   target=$(node -e 'const c=require(process.argv[1]);if(c.baseline.commit!==process.argv[2])process.exit(1);process.stdout.write(c.panelTarget.commit)' "$tool/chain.json" "$baseline")
   tree=$(node -e 'process.stdout.write(require(process.argv[1]).panelTarget.tree)' "$tool/chain.json");;
 *) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
 esac
 echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
 as_app(){ runuser -u labapp -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 "$@"; }
+if [[ "${1:-legacy}" = canonical-* ]]; then
+  [ ! -e /usr/bin/git.hadramout-real ] && [ ! -e /opt/hadramout-radius2-lab-transport ]
+  [ -z "$(dpkg-divert --list /usr/bin/git)" ]
+  package_check=$(dpkg -V git)
+  [ -z "$package_check" ]
+  if as_app git -C "$app" config --get-regexp '^url\..*\.insteadof$'; then exit 1; else [ "$?" = 1 ]; fi
+  echo 'PASS: Debian packaged Git, no diverted binary or URL rewrite.'
+fi
 source "$lib/http-health.sh"
 [ ! -e "$private/swap.journal" ]
-if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ];then
+if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ] || [ "${1:-legacy}" = canonical-current ];then
   grep -q '"errorCode":"verify"' "$state/status.json"
   verify_proxy_health "$baseline" http://127.0.0.1
 else
@@ -126,7 +134,7 @@ done
 as_app node "$lib/lab-panel-client.mjs" verify "$target" "$digest"
 [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radreply WHERE username='ci_vm_card' AND value='second-panel-fixture'")" = 1 ]
 [ "$(cat /var/data/salfanet/uploads/ci-worker-marker.txt)" = vm-shared-fixture ]
-if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-full ] || [ "${1:-legacy}" = independent-current ];then
+if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-full ] || [ "${1:-legacy}" = canonical-full ] || [ "${1:-legacy}" = independent-current ] || [ "${1:-legacy}" = canonical-current ];then
   shopt -s nullglob
   backups=("$private"/backup-"$baseline"-*)
   previous=("/var/www/.hadramout-previous-$baseline-"*)
@@ -144,7 +152,7 @@ echo 'Lab-only approval transport and separate requesting backend; no browser UI
 # Host verifies this identity again after the independent business-data check.
 # This file intentionally is NOT a production approval manifest.
 node_version=$(as_app node --version)
-if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ];then [ "$node_version" = v22.24.0 ];fi
+if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ] || [ "${1:-legacy}" = canonical-current ];then [ "$node_version" = v22.24.0 ];fi
 git_transport=canonical-main
 case "${1:-legacy}" in independent-full|independent-current) git_transport=local-bundle-fixture;; esac
 printf '{"format":"hadramout-vm-evidence-v1","baselineCommit":"%s","testedCommit":"%s","tree":"%s","archiveSha256":"%s","nodeVersion":"%s","productionApproved":false,"approvalTransport":"fixture","gitTransport":"%s"}\n' "$baseline" "$target" "$tree" "$digest" "$node_version" "$git_transport" >"$private/release-candidate-evidence.json"
