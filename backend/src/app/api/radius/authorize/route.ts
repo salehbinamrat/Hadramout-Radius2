@@ -176,8 +176,11 @@ export async function POST(request: NextRequest) {
           decision.reason === 'DATA_QUOTA_EXCEEDED' ||
           decision.reason === 'USAGE_DURATION_EXCEEDED')
       ) {
-        await prisma.hotspotVoucher.update({
-          where: { id: voucher.id },
+        // Expiry was computed from a snapshot. Do not overwrite a concurrent
+        // renewal, profile change or other administrative update.
+        await prisma.hotspotVoucher.updateMany({
+          where: { id: voucher.id, status: voucher.status, updatedAt: voucher.updatedAt,
+            profile: { updatedAt: voucher.profile.updatedAt } },
           data: { status: "EXPIRED" },
         });
       }
