@@ -346,3 +346,47 @@ test('P0 quota: unsafe numeric input must not authorize imprecise limits', () =>
   const exact=9007199254740993n;
   assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,usageQuotaBytes:exact}).remainingBytes,exact);
 });
+
+
+test('P0 central guard: rejects unknown runtime targets and missing router identity', () => {
+  const router = { id:'nas-1', authMode:'local', isActive:true };
+  const account = { accountAuthType:'local', assignedRouterId:'nas-1', isRadiusManaged:false };
+  assert.equal(voucherGuard.evaluateCentralAccountWritePolicy({target:'unexpected',router,account}).code,'TARGET_UNKNOWN');
+  assert.equal(voucherGuard.evaluateCentralAccountWritePolicy({target:'hotspot_user',router:{...router,id:''},account}).code,'ROUTER_MISSING');
+  for (const target of ['hotspot_user','ppp_secret']) {
+    assert.equal(voucherGuard.evaluateCentralAccountWritePolicy({target,router,account}).allowed,true);
+    assert.equal(voucherGuard.evaluateCentralAccountWritePolicy({target,router,account:{...account,isRadiusManaged:true}}).allowed,false);
+  }
+});
+
+test('P0 validity: malformed finite durations never become unlimited', () => {
+  const base = {code:'CARD',status:'ACTIVE',now:new Date('2026-12-14T00:00:00Z'),sessions:[]};
+  for (const duration of [0,-1,0.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]) {
+    assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,usageDurationSeconds:duration}).reason,'INVALID_VALIDITY_CONFIG');
+    assert.throws(()=>radiusQuota.durationToSeconds(duration,'HOURS'));
+  }
+  assert.throws(()=>radiusQuota.durationToSeconds(1,'UNKNOWN'));
+  assert.equal(radiusQuota.durationToSeconds(null,'HOURS'),null);
+  assert.equal(radiusQuota.durationToSeconds(2,'HOURS'),7200);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,usageDurationSeconds:1}).effectiveSessionTimeoutSeconds,1);
+});
+
+test('P0 authorization: unknown status fails closed without expiring a valid card', () => {
+  const base = {code:'CARD',now:new Date('2026-12-14T00:00:00Z'),sessions:[]};
+  for (const status of ['', 'TYPO', 'DELETED']) {
+    assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,status}).reason,'INVALID_ACCOUNT_CONFIG');
+  }
+  for (const status of ['WAITING','ACTIVE','SOLD']) assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,status}).allowed,true);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,status:'EXPIRED'}).reason,'CALENDAR_EXPIRED');
+});
+
+test('P0 archive: corrupt counters cannot silently restore spent balance', () => {
+  const base = {code:'CARD',status:'ACTIVE',now:new Date('2026-12-14T00:00:00Z'),sessions:[],usageQuotaBytes:100n};
+  for (const archivedBytes of [-1n,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1,'','bad','-1']) {
+    assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,archivedBytes}).reason,'INVALID_QUOTA_CONFIG');
+  }
+  for (const archivedDurationSeconds of [-1,1.5,NaN,Infinity]) {
+    assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,archivedDurationSeconds}).reason,'INVALID_QUOTA_CONFIG');
+  }
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,archivedBytes:30n,archivedDurationSeconds:0}).remainingBytes,70n);
+});
