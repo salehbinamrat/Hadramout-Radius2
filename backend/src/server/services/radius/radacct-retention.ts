@@ -31,6 +31,21 @@ export function resolveRetentionDays(envValue = process.env.RADACCT_RETENTION_DA
   return Math.min(Math.floor(parsed), 3650);
 }
 
+// Database counter validation is shared by authorization and accounting.
+// Do not coerce malformed stored values to zero or round unsafe JS numbers.
+function readExactCounter(value: bigint | number | string | null, field: string): bigint {
+  if (typeof value === 'bigint' && value >= 0n) return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  if (typeof value === 'string' && /^\d{1,20}$/.test(value)) return BigInt(value);
+  throw new Error(`Invalid stored accounting counter: ${field}`);
+}
+
+function readExactDuration(value: bigint | number | string | null, field: string): number {
+  const seconds = readExactCounter(value, field);
+  if (seconds > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error(`Unsafe stored accounting duration: ${field}`);
+  return Number(seconds);
+}
+
 /**
  * Fetch persistent archived cumulative usage for a given username.
  * A missing table or failed query is an error, never zero usage.
@@ -51,7 +66,8 @@ export async function getArchivedUsageForUser(username: string, db: Prisma.Trans
       username,
     );
 
-    if (!rows || rows.length === 0) {
+    if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid archive query result');
+    if (rows.length === 0) {
       return {
         archivedInputBytes: 0n,
         archivedOutputBytes: 0n,
@@ -61,12 +77,14 @@ export async function getArchivedUsageForUser(username: string, db: Prisma.Trans
     }
 
     const r = rows[0];
-    return {
-      archivedInputBytes: BigInt(r.archived_input_bytes ?? 0),
-      archivedOutputBytes: BigInt(r.archived_output_bytes ?? 0),
-      archivedTotalBytes: BigInt(r.archived_total_bytes ?? 0),
-      archivedSessionTime: Number(r.archived_session_time ?? 0),
-    };
+    const archivedInputBytes = readExactCounter(r.archived_input_bytes, 'archived_input_bytes');
+    const archivedOutputBytes = readExactCounter(r.archived_output_bytes, 'archived_output_bytes');
+    const archivedTotalBytes = readExactCounter(r.archived_total_bytes, 'archived_total_bytes');
+    if (archivedInputBytes + archivedOutputBytes !== archivedTotalBytes) {
+      throw new Error('Archived accounting totals do not reconcile');
+    }
+    const archivedSessionTime = readExactDuration(r.archived_session_time, 'archived_session_time');
+    return { archivedInputBytes, archivedOutputBytes, archivedTotalBytes, archivedSessionTime };
 
 }
 
@@ -78,7 +96,26 @@ export async function readVoucherUsageSnapshot(username: string) {
       select: { acctuniqueid: true, acctsessionid: true, acctinputoctets: true,
         acctoutputoctets: true, acctsessiontime: true, acctstoptime: true },
     });
+    // acctuniqueid is a unique, non-null column in Prisma and FreeRADIUS SQL.
+    // A blank identity must not fall back to acctsessionid (not globally unique).
+    const identities = new Set<string>();
+    let liveDuration = 0;
+    for (const row of radacctRows) {
+      const identity = row.acctuniqueid;
+      if (typeof identity !== 'string' || !identity.trim() || identity !== identity.trim() || identities.has(identity)) {
+        throw new Error('Invalid or duplicate persisted accounting session identity');
+      }
+      identities.add(identity);
+      // Null live counters are allowed by the existing SQL schema for early packets.
+      readExactCounter(row.acctinputoctets ?? 0n, 'acctinputoctets');
+      readExactCounter(row.acctoutputoctets ?? 0n, 'acctoutputoctets');
+      liveDuration += readExactDuration(row.acctsessiontime ?? 0, 'acctsessiontime');
+      if (!Number.isSafeInteger(liveDuration)) throw new Error('Unsafe accumulated live session duration');
+    }
     const archivedUsage = await getArchivedUsageForUser(username, tx);
+    if (!Number.isSafeInteger(liveDuration + archivedUsage.archivedSessionTime)) {
+      throw new Error('Unsafe combined accounting duration');
+    }
     return { radacctRows, archivedUsage };
   }, { isolationLevel: 'RepeatableRead' });
 }
