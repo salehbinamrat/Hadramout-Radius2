@@ -28,7 +28,8 @@ export type VoucherExpiryReason =
   | 'ROUTER_SCOPE_DENIED'
   | 'INVALID_QUOTA_CONFIG'
   | 'INVALID_CREDENTIAL_CONFIG'
-  | 'INVALID_VALIDITY_CONFIG';
+  | 'INVALID_VALIDITY_CONFIG'
+  | 'INVALID_ACCOUNT_CONFIG';
 
 export interface AccountingPacketSample {
   sessionKey: string; // acctuniqueid || acctsessionid
@@ -206,7 +207,13 @@ export function durationToSeconds(
   value: number | null | undefined,
   unit: string | null | undefined,
 ): number | null {
-  if (value === null || value === undefined || value <= 0) return null;
+  if (value === null || value === undefined) return null;
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error('Invalid finite usage duration');
+  }
+  if (value > Math.floor(Number.MAX_SAFE_INTEGER / 2592000)) {
+    throw new Error('Usage duration exceeds safe integer range');
+  }
   switch ((unit || 'HOURS').toUpperCase()) {
     case 'MINUTES':
       return value * 60;
@@ -217,7 +224,7 @@ export function durationToSeconds(
     case 'MONTHS':
       return value * 30 * 86400;
     default:
-      return value * 3600;
+      throw new Error('Unknown usage duration unit');
   }
 }
 
@@ -324,16 +331,29 @@ export function evaluateVoucherAuthorization(
   // Reject invalid credentials, corrupt dates and imprecise numeric quotas.
   // A null data cap is unlimited only when the profile explicitly has no limit.
   const invalidValidity = !Number.isFinite(input.now.getTime()) ||
-    (input.expiresAt != null && !Number.isFinite(input.expiresAt.getTime()));
+    (input.expiresAt != null && !Number.isFinite(input.expiresAt.getTime())) ||
+    (input.usageDurationSeconds != null &&
+      (!Number.isSafeInteger(input.usageDurationSeconds) || input.usageDurationSeconds <= 0));
+  const normalizedStatus = (input.status || '').toUpperCase();
+  const invalidStatus = !['WAITING', 'ACTIVE', 'SOLD', 'EXPIRED', 'DISABLED', 'SUSPENDED', 'BLOCKED'].includes(normalizedStatus);
+  // Missing archive rows are valid; malformed persisted values must not become zero usage.
+  const archive = input.archivedBytes;
+  const invalidArchive = (archive != null && (
+    (typeof archive === 'number' && (!Number.isSafeInteger(archive) || archive < 0)) ||
+    (typeof archive === 'bigint' && archive < 0n) ||
+    (typeof archive === 'string' && !/^\d+$/.test(archive.trim()))
+  )) || (input.archivedDurationSeconds != null &&
+    (!Number.isSafeInteger(input.archivedDurationSeconds) || input.archivedDurationSeconds < 0));
   const invalidQuota = ((input.isLimitedQuotaProfile || hasExplicitQuota) && (quotaLimit === null || quotaLimit <= 0n)) ||
     (typeof input.usageQuotaBytes === 'number' && !Number.isSafeInteger(input.usageQuotaBytes));
-  if (invalidCredentials || invalidValidity || invalidQuota) {
+  if (invalidCredentials || invalidValidity || invalidQuota || invalidStatus || invalidArchive) {
     return {
       allowed: false,
-      reason: invalidCredentials ? 'INVALID_CREDENTIAL_CONFIG' : invalidValidity ? 'INVALID_VALIDITY_CONFIG' : 'INVALID_QUOTA_CONFIG',
+      reason: invalidCredentials ? 'INVALID_CREDENTIAL_CONFIG' : invalidValidity ? 'INVALID_VALIDITY_CONFIG' : invalidStatus ? 'INVALID_ACCOUNT_CONFIG' : 'INVALID_QUOTA_CONFIG',
       replyMessage: invalidCredentials ? 'بيانات الكرت غير مكتملة أو غير متطابقة' :
         invalidValidity ? 'خطأ في إعداد صلاحية الكرت - يرجى مراجعة الإدارة' :
-          'خطأ في إعداد رصيد البيانات للكرت - يرجى مراجعة الإدارة',
+          invalidStatus ? 'حالة الكرت غير صالحة - يرجى مراجعة الإدارة' :
+            'خطأ في إعداد رصيد البيانات للكرت - يرجى مراجعة الإدارة',
       loginMode,
       password,
       isOpenSpeed,
@@ -369,8 +389,6 @@ export function evaluateVoucherAuthorization(
   const calendarRemainingSeconds = input.expiresAt
     ? Math.max(0, Math.floor((input.expiresAt.getTime() - input.now.getTime()) / 1000))
     : null;
-
-  const normalizedStatus = (input.status || '').toUpperCase();
 
   // 0. Router scope enforcement (when voucher is restricted to specific NAS IP(s))
   if (
