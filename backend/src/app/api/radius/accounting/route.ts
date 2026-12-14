@@ -54,9 +54,11 @@ export async function POST(request: NextRequest) {
           id: true,
           code: true,
           status: true,
+          updatedAt: true,
           profile: {
             select: {
               usageQuota: true,
+              updatedAt: true,
               usageDuration: true,
               usageDurationUnit: true,
             },
@@ -95,15 +97,22 @@ export async function POST(request: NextRequest) {
 
           if (quotaExhausted || durationExhausted) {
             const reason = quotaExhausted ? 'DATA_QUOTA_EXCEEDED' : 'USAGE_DURATION_EXCEEDED';
-            // Atomic conditional update to avoid race-condition duplicate work
-            const updated = await prisma.hotspotVoucher.updateMany({
-              where: { id: voucher.id, status: { not: 'EXPIRED' } },
-              data: { status: 'EXPIRED' },
-            });
-
-            if (updated.count > 0) {
+            // Compare the card and profile versions used by the usage decision.
+            // A concurrent renewal must not be overwritten by stale accounting.
+            const expiryWhere = { id: voucher.id, status: voucher.status, updatedAt: voucher.updatedAt,
+              profile: { updatedAt: voucher.profile.updatedAt } };
+            if (voucher.status === 'EXPIRED') {
+              // Retry CoA for already-expired cards without rewriting their status.
+              const current = await prisma.hotspotVoucher.findFirst({ where: expiryWhere, select: { id: true } });
+              if (!current) return NextResponse.json({ error: 'Voucher changed; retry accounting' }, { status: 503 });
+            } else {
+              const updated = await prisma.hotspotVoucher.updateMany({
+                where: expiryWhere,
+                data: { status: 'EXPIRED' },
+              });
+              if (updated.count !== 1) return NextResponse.json({ error: 'Voucher changed; retry accounting' }, { status: 503 });
               console.log(
-                `[ACCOUNTING] EXPIRED voucher ${username} (${reason}) | totalBytes=${totals.totalBytes.toString()} | totalTime=${totals.totalSessionTimeSeconds}s`,
+                `[ACCOUNTING] EXPIRED voucher ${username} (${reason}) | totalBytes=${cumulativeBytes.toString()} | totalTime=${cumulativeDuration}s`,
               );
             }
 
