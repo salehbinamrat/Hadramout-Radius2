@@ -19,15 +19,23 @@ expected_tree=29401699b6bbbc1706847c483779b676860a7196
 case "${1:-legacy}" in
 legacy) ;;
 current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;expected_tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
-independent-full) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;target=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
+independent-full|canonical-full) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f;target=5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc
   expected_tree=$(node -e 'const c=require(process.argv[1]);if(c.baseline.commit!==process.argv[2]||c.workerTarget.commit!==process.argv[3])process.exit(1);process.stdout.write(c.workerTarget.tree)' "$tool/chain.json" "$baseline" "$target");;
-independent-current) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f
+independent-current|canonical-current) baseline=3cb06bde855b81ae76a30c7da3f6f982a05fa25f
   target=$(node -e 'const c=require(process.argv[1]);if(c.baseline.commit!==process.argv[2])process.exit(1);process.stdout.write(c.panelTarget.commit)' "$tool/chain.json" "$baseline")
   expected_tree=$(node -e 'process.stdout.write(require(process.argv[1]).panelTarget.tree)' "$tool/chain.json");;
 *) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
 esac
 echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
 as_app(){ runuser -u "$user" -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=https:file "$@"; }
+if [[ "${1:-legacy}" = canonical-* ]]; then
+  [ ! -e /usr/bin/git.hadramout-real ] && [ ! -e /opt/hadramout-radius2-lab-transport ]
+  [ -z "$(dpkg-divert --list /usr/bin/git)" ]
+  package_check=$(dpkg -V git)
+  [ -z "$package_check" ]
+  if as_app git -C "$app" config --get-regexp '^url\..*\.insteadof$'; then exit 1; else [ "$?" = 1 ]; fi
+  echo 'PASS: Debian packaged Git, no diverted binary or URL rewrite.'
+fi
 source "$lib/http-health.sh"
 [ ! -e "$private/swap.journal" ] && grep -q '"errorCode":"recovered"' "$state/status.json"
 [ "$(as_app git -C "$app" rev-parse HEAD)" = "$baseline" ]
@@ -126,7 +134,7 @@ systemctl reset-failed hadramout-update.service || true
 mariadb -uroot hadramout_vm -e "INSERT INTO radreply (username,attribute,op,value) VALUES ('ci_vm_card','Reply-Message','=','full-worker-fixture')"
 printf 'vm-shared-fixture\n' >/var/data/salfanet/uploads/ci-worker-marker.txt
 chown "$user:$user" /var/data/salfanet/uploads/ci-worker-marker.txt
-if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ];then
+if [ "${1:-legacy}" = current-host ] || [ "${1:-legacy}" = independent-current ] || [ "${1:-legacy}" = canonical-current ];then
   verify_proxy_health "$baseline" http://127.0.0.1
   echo 'PASS: exact current-host bootstrap and wrong-digest refusal; no valid terminal update requested. Continue through admin API only.'
   exit 0

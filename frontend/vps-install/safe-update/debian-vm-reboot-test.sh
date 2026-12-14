@@ -4,9 +4,13 @@ set -Eeuo pipefail
 umask 077
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(id -u)" != 0 ] || exit 2
 readonly upgrade_scenario="${1:-legacy}"
-case "$upgrade_scenario" in legacy|current-host|independent-reboot|independent-full|independent-current) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
+case "$upgrade_scenario" in legacy|current-host|independent-reboot|independent-full|independent-current|canonical-full|canonical-current) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
 echo "VM upgrade_scenario=$upgrade_scenario"
 tool=$(cd "$(dirname "$0")" && pwd -P)
+source "$tool/lab-canonical-main.sh"
+if [[ "$upgrade_scenario" = canonical-* ]]; then
+  canonical_main_identity "$(git -C "$tool" rev-parse --show-toplevel)" || { echo 'Canonical main identity check failed before VM'; exit 1; }
+fi
 dir=$(mktemp -d)
 cleanup() {
   if [ -s "$dir/qemu.pid" ];then kill "$(cat "$dir/qemu.pid")" 2>/dev/null || true;fi
@@ -135,7 +139,7 @@ echo 'No real PM2/application/database, approved release or full panel update in
 repo=$(git -C "$tool" rev-parse --show-toplevel)
 candidate=$(git -C "$repo" rev-parse HEAD)
 [[ "$candidate" =~ ^[a-f0-9]{40}$ ]]
-if [ "$upgrade_scenario" = independent-full ] || [ "$upgrade_scenario" = independent-current ]; then
+if [[ "$upgrade_scenario" = independent-full || "$upgrade_scenario" = independent-current || "$upgrade_scenario" = canonical-* ]]; then
   bash "$tool/lab-independent-upgrade-chain.sh" "$repo" 3cb06bde855b81ae76a30c7da3f6f982a05fa25f 5c3ef5eb105c42550c0ebe1ade0d699f3c8413bc "$candidate" "$dir/chain"
   cp "$dir/chain/source.bundle" "$dir/source.bundle"
   scp "${ssh_opts[@]}" -P 22227 "$dir/chain/chain.json" "$remote:chain.json"
@@ -169,6 +173,9 @@ fi
 
 if [ "$upgrade_scenario" = independent-full ] || [ "$upgrade_scenario" = independent-current ]; then
   guest 'sudo bash /opt/hadramout-reboot-fixture/lab-install-git-transport.sh'
+elif [[ "$upgrade_scenario" = canonical-* ]]; then
+  guest 'sudo test ! -e /usr/bin/git.hadramout-real && sudo test ! -e /opt/hadramout-radius2-lab-transport'
+  echo 'CHECK: real canonical HTTPS; no lab Git wrapper installed.'
 fi
 # Legacy uses real main; independent-full uses verified local fixture main only.
 phase_start=$SECONDS
@@ -189,7 +196,10 @@ echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seco
 evidence="$RUNNER_TEMP/hadramout-vm-evidence.json"
 guest 'sudo cat /var/lib/hadramout-update/private/release-candidate-evidence.json' >"$evidence"
 node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));if(v.format!=="hadramout-vm-evidence-v1"||v.productionApproved!==false||v.approvalTransport!=="fixture"||!/^[a-f0-9]{40}$/.test(v.testedCommit)||!/^[a-f0-9]{40}$/.test(v.tree)||!/^[a-f0-9]{64}$/.test(v.archiveSha256))process.exit(1)' "$evidence"
-if [ "$upgrade_scenario" = independent-full ] || [ "$upgrade_scenario" = independent-current ]; then
-  node -e 'const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(process.argv[1]));const c=JSON.parse(fs.readFileSync(process.argv[2]));if(v.testedCommit!==c.panelTarget.commit||v.tree!==c.panelTarget.tree||v.archiveSha256!==c.panelTarget.archiveSha256||v.baselineCommit!==(process.argv[3]==="independent-current"?c.baseline.commit:c.workerTarget.commit)||v.gitTransport!=="local-bundle-fixture")process.exit(1)' "$evidence" "$dir/chain/chain.json" "$upgrade_scenario"
+if [[ "$upgrade_scenario" = independent-full || "$upgrade_scenario" = independent-current || "$upgrade_scenario" = canonical-* ]]; then
+  node -e 'const fs=require("node:fs");const v=JSON.parse(fs.readFileSync(process.argv[1]));const c=JSON.parse(fs.readFileSync(process.argv[2]));if(v.testedCommit!==c.panelTarget.commit||v.tree!==c.panelTarget.tree||v.archiveSha256!==c.panelTarget.archiveSha256||v.baselineCommit!==(process.argv[3].endsWith("-current")?c.baseline.commit:c.workerTarget.commit)||v.gitTransport!==(process.argv[3].startsWith("canonical-")?"canonical-main":"local-bundle-fixture"))process.exit(1)' "$evidence" "$dir/chain/chain.json" "$upgrade_scenario"
+fi
+if [[ "$upgrade_scenario" = canonical-* ]]; then
+  canonical_main_identity "$repo" || { echo 'Canonical main changed or unavailable; evidence rejected'; exit 1; }
 fi
 echo 'PASS: exported non-approval VM evidence after all data checks.'

@@ -29,3 +29,18 @@ test('independent current-host requires Node22 and initial baseline, panel only'
  assert.throws(()=>validateIndependentEvidence(current,expected,'independent-full'));
  assert.throws(()=>validateIndependentEvidence(current,expected,'unknown'));
 });
+
+test('canonical qualification requires real transport and correct baseline, never production approval',()=>{
+ const full={...fixture,gitTransport:'canonical-main'};
+ const current={...full,baselineCommit:initialBaseline,nodeVersion:'v22.24.0'};
+ for(const [v,mode] of [[full,'canonical-full'],[current,'canonical-current']]){
+  const r=validateIndependentEvidence(v,expected,mode);
+  assert.equal(r.canonicalMainQualified,true);
+  assert.equal(r.productionApproved,false);
+  assert.equal(r.approvalEligible,false);
+  assert.equal(Object.hasOwn(r,'labAccepted'),false);
+  assert.throws(()=>validateIndependentEvidence({...v,gitTransport:'local-bundle-fixture'},expected,mode));
+ }
+ assert.throws(()=>validateIndependentEvidence(full,expected,'canonical-current'));
+ assert.throws(()=>validateIndependentEvidence(current,expected,'canonical-full'));
+});
