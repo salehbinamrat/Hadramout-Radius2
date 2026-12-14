@@ -26,7 +26,9 @@ export type VoucherExpiryReason =
   | 'ADMIN_DISABLED'
   | 'SIMULTANEOUS_LIMIT'
   | 'ROUTER_SCOPE_DENIED'
-  | 'INVALID_QUOTA_CONFIG';
+  | 'INVALID_QUOTA_CONFIG'
+  | 'INVALID_CREDENTIAL_CONFIG'
+  | 'INVALID_VALIDITY_CONFIG';
 
 export interface AccountingPacketSample {
   sessionKey: string; // acctuniqueid || acctsessionid
@@ -297,15 +299,17 @@ export function evaluateVoucherAuthorization(
   const loginMode = normalizeVoucherLoginMode(input.voucherType);
   const isOpenSpeed = isOpenSpeedProfile(input.speed);
 
-  // Resolve exact password according to login mode
-  let password: string;
-  if (loginMode === 'username_only') {
-    password = '';
-  } else if (loginMode === 'different') {
-    password = input.password && input.password.length > 0 ? input.password : input.code;
-  } else {
-    password = input.password && input.password.length > 0 ? input.password : input.code;
-  }
+  // Never reinterpret corrupt explicit credentials as a usable password.
+  // The omitted mode is the legacy pure-helper default; stored vouchers have an explicit mode.
+  const rawMode = String(input.voucherType ?? 'same').trim().toLowerCase();
+  const knownMode = ['same', 'username_only', 'username-only', 'user_only', 'no_password',
+    'different', 'separate', 'user_pass'].includes(rawMode);
+  const invalidCredentials = !knownMode || !input.code ||
+    (loginMode === 'different' && (typeof input.password !== 'string' || !input.password.length || input.password === input.code)) ||
+    (loginMode === 'same' && input.password !== null && input.password !== undefined &&
+      input.password !== '' && input.password !== input.code);
+  const password = loginMode === 'username_only' ? '' :
+    loginMode === 'same' ? input.code : (input.password ?? '');
 
   const aggregated = aggregateSessionsIdempotently(input.sessions);
   const archivedBytes = toNonNegativeBigInt(input.archivedBytes);
@@ -317,12 +321,19 @@ export function evaluateVoucherAuthorization(
   const hasExplicitQuota = input.usageQuotaBytes !== null && input.usageQuotaBytes !== undefined;
   const quotaLimit = hasExplicitQuota ? toNonNegativeBigInt(input.usageQuotaBytes) : null;
 
-  // Fail-Closed guard: never turn a limited profile into unlimited if quota fails to parse or is <= 0
-  if ((input.isLimitedQuotaProfile || hasExplicitQuota) && (quotaLimit === null || quotaLimit <= 0n)) {
+  // Reject invalid credentials, corrupt dates and imprecise numeric quotas.
+  // A null data cap is unlimited only when the profile explicitly has no limit.
+  const invalidValidity = !Number.isFinite(input.now.getTime()) ||
+    (input.expiresAt != null && !Number.isFinite(input.expiresAt.getTime()));
+  const invalidQuota = ((input.isLimitedQuotaProfile || hasExplicitQuota) && (quotaLimit === null || quotaLimit <= 0n)) ||
+    (typeof input.usageQuotaBytes === 'number' && !Number.isSafeInteger(input.usageQuotaBytes));
+  if (invalidCredentials || invalidValidity || invalidQuota) {
     return {
       allowed: false,
-      reason: 'INVALID_QUOTA_CONFIG',
-      replyMessage: 'خطأ في إعداد رصيد البيانات للكرت - يرجى مراجعة الإدارة',
+      reason: invalidCredentials ? 'INVALID_CREDENTIAL_CONFIG' : invalidValidity ? 'INVALID_VALIDITY_CONFIG' : 'INVALID_QUOTA_CONFIG',
+      replyMessage: invalidCredentials ? 'بيانات الكرت غير مكتملة أو غير متطابقة' :
+        invalidValidity ? 'خطأ في إعداد صلاحية الكرت - يرجى مراجعة الإدارة' :
+          'خطأ في إعداد رصيد البيانات للكرت - يرجى مراجعة الإدارة',
       loginMode,
       password,
       isOpenSpeed,
@@ -403,7 +414,9 @@ export function evaluateVoucherAuthorization(
   }
 
   // 2. Already expired status or calendar expiry passed
-  if (normalizedStatus === 'EXPIRED' || (input.expiresAt && input.now >= input.expiresAt)) {
+  // RADIUS Session-Timeout has whole-second precision. Never omit the limit
+  // just because the finite remaining calendar validity rounds down to zero.
+  if (normalizedStatus === 'EXPIRED' || calendarRemainingSeconds === 0) {
     return {
       allowed: false,
       reason: 'CALENDAR_EXPIRED',

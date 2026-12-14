@@ -163,6 +163,7 @@ test('P0-Auth: Preserves exact separate password (different mode) and enforces d
   // Separate password preserved verbatim (case + spaces)
   const diffPass = radiusQuota.evaluateVoucherAuthorization({
     code: 'USER101',
+    voucherType: 'different',
     password: ' AbC 99! ',
     status: 'WAITING',
     now,
@@ -299,4 +300,49 @@ test('P0-Regression: Source-level security, FreeRADIUS, and Fiber removal contra
 
   const tzBackend = fs.readFileSync(path.join(REPO_ROOT, 'backend/src/lib/timezone.ts'), 'utf8');
   assert.match(tzBackend, /Asia\/Aden/);
+});
+
+test('P0 credentials: explicit modes never silently fall back to the card code', () => {
+  const base = {code:'CARD123', status:'ACTIVE', now:new Date('2026-12-14T00:00:00Z'), sessions:[]};
+  for (const mode of ['different','separate','user_pass']) {
+    for (const password of [null, undefined, '', base.code]) {
+      const decision = radiusQuota.evaluateVoucherAuthorization({...base,voucherType:mode,password});
+      assert.equal(decision.allowed,false);
+      assert.equal(decision.reason,'INVALID_CREDENTIAL_CONFIG');
+    }
+    const decision = radiusQuota.evaluateVoucherAuthorization({...base,voucherType:mode,password:' AbC! '});
+    assert.equal(decision.allowed,true);
+    assert.equal(decision.password,' AbC! ');
+  }
+  for (const mode of ['', 'unknown', 'typo']) assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,voucherType:mode}).allowed,false);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,voucherType:'same',password:'other'}).allowed,false);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,voucherType:'same',password:null}).password,base.code);
+  for (const mode of ['username_only','username-only','user_only','no_password']) {
+    const decision=radiusQuota.evaluateVoucherAuthorization({...base,voucherType:mode,password:null});
+    assert.equal(decision.allowed,true);
+    assert.equal(decision.password,'');
+  }
+});
+test('P0 validity: subsecond remaining time cannot become an unbounded session', () => {
+  const base={code:'TIMED',status:'ACTIVE',now:new Date('2026-12-14T00:00:00.000Z'),sessions:[]};
+  for (const delta of [-1,0,1,999]) {
+    const decision=radiusQuota.evaluateVoucherAuthorization({...base,expiresAt:new Date(base.now.getTime()+delta)});
+    assert.equal(decision.allowed,false);
+    assert.equal(decision.reason,'CALENDAR_EXPIRED');
+  }
+  const valid=radiusQuota.evaluateVoucherAuthorization({...base,expiresAt:new Date(base.now.getTime()+1000)});
+  assert.equal(valid.allowed,true);
+  assert.equal(valid.effectiveSessionTimeoutSeconds,1);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,expiresAt:new Date(NaN)}).reason,'INVALID_VALIDITY_CONFIG');
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,now:new Date(NaN)}).allowed,false);
+});
+test('P0 quota: unsafe numeric input must not authorize imprecise limits', () => {
+  const base={code:'LIMIT',status:'ACTIVE',now:new Date('2026-12-14T00:00:00Z'),sessions:[]};
+  for (const bytes of [1.5,Number.MAX_SAFE_INTEGER+1,NaN,Infinity]) {
+    const decision=radiusQuota.evaluateVoucherAuthorization({...base,usageQuotaBytes:bytes});
+    assert.equal(decision.allowed,false);
+    assert.equal(decision.reason,'INVALID_QUOTA_CONFIG');
+  }
+  const exact=9007199254740993n;
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base,usageQuotaBytes:exact}).remainingBytes,exact);
 });

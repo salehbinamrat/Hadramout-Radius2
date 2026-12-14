@@ -121,14 +121,17 @@ test('admin and agent print rendering use independent profile templates and loca
 });
 
 test('accounting retries expired vouchers, targets exact active session and refuses ambiguous NAS', async () => {
-  let calls = [], updates = 0, ambiguous = false, success = true;
+  let calls = [], updates = 0, ambiguous = false, success = true, stale = false, status = 'EXPIRED';
+  const cardVersion = new Date('2026-12-13T00:00:00Z');
+  const profileVersion = new Date('2026-12-12T00:00:00Z');
+  const checkVersion = where => { assert.equal(where.id,'v'); assert.equal(where.status,status); assert.equal(where.updatedAt,cardVersion); assert.equal(where.profile.updatedAt,profileVersion); };
   class Response { constructor(body, options) { this.body = body; this.status = options.status; } static json = reply.json; }
   const route = load('backend/src/app/api/radius/accounting/route.ts', {
     'next/server': { NextResponse: Response }, 'node:net': { isIP: value => value === '10.0.0.1' ? 4 : 0 },
     '@/server/middleware/internal-only': { rejectNonLocal: () => null }, '@/lib/radius-quota': quota,
     '@/server/services/radius/radacct-retention': { readVoucherUsageSnapshot: async () => ({ radacctRows: [{ acctuniqueid: 's', acctinputoctets: 100n, acctoutputoctets: 0n }], archivedUsage: { archivedTotalBytes: 0n, archivedSessionTime: 0 } }) },
     '@/server/services/radius/coa.service': { sendDisconnectRequest: async session => { calls.push(session); return { success }; } },
-    '@/server/db/client': { prisma: { hotspotVoucher: { findUnique: async () => ({ id: 'v', code: 'v', status: 'EXPIRED', profile: { usageQuota: 100n } }), updateMany: async () => { updates++; return { count: 0 }; } }, radacct: { findMany: async () => [{ nasipaddress: '10.0.0.1', acctsessionid: 'session-1', framedipaddress: '' }] }, router: { findMany: async () => [{ nasname: '10.0.0.1', secret: 'test-secret' }, ...(ambiguous ? [{ nasname: '10.0.0.1', secret: 'other' }] : [])] } } },
+    '@/server/db/client': { prisma: { hotspotVoucher: { findUnique: async () => ({ id: 'v', code: 'v', status, updatedAt:cardVersion, profile: { usageQuota: 100n, updatedAt:profileVersion } }), findFirst: async ({where}) => { checkVersion(where); return stale ? null : {id:'v'}; }, updateMany: async ({where,data}) => { updates++; checkVersion(where); assert.equal(data.status,'EXPIRED'); return { count: stale ? 0 : 1 }; } }, radacct: { findMany: async () => [{ nasipaddress: '10.0.0.1', acctsessionid: 'session-1', framedipaddress: '' }] }, router: { findMany: async () => [{ nasname: '10.0.0.1', secret: 'test-secret' }, ...(ambiguous ? [{ nasname: '10.0.0.1', secret: 'other' }] : [])] } } },
   });
   const request = { json: async () => ({ username: 'v', statusType: 'Interim-Update' }) };
   assert.equal((await route.POST(request)).status, 204);
@@ -137,7 +140,17 @@ test('accounting retries expired vouchers, targets exact active session and refu
   assert.equal((await route.POST(request)).status, 503);
   ambiguous = true;
   assert.equal((await route.POST(request)).status, 503);
-  assert.equal(calls.length, 2); assert.equal(updates, 3);
+  assert.equal(calls.length, 2); assert.equal(updates, 0);
+  // A version mismatch must prevent both the expiry write and NAS disconnect.
+  stale = true; ambiguous = false; success = true;
+  assert.equal((await route.POST(request)).status,503);
+  assert.equal(calls.length,2);
+  status = 'ACTIVE';
+  assert.equal((await route.POST(request)).status,503);
+  assert.equal(updates,1); assert.equal(calls.length,2);
+  stale = false;
+  assert.equal((await route.POST(request)).status,204);
+  assert.equal(updates,2); assert.equal(calls.length,3);
 });
 
 
