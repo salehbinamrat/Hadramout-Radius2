@@ -97,17 +97,6 @@ const menuGroups: MenuGroup[] = [
         ],
       },
       {
-        titleKey: 'nav.isolation',
-        icon: <Shield className="w-4 h-4" />,
-        requiredPermission: 'customers.view',
-        children: [
-          { titleKey: 'nav.isolatedUsers', href: '/admin/isolated-users', requiredPermission: 'customers.view' },
-          { titleKey: 'nav.ontRemovalTasks', href: '/admin/ont-removal-tasks', requiredPermission: 'customers.isolate' },
-          { titleKey: 'nav.isolationSettings', href: '/admin/settings/isolation', requiredPermission: 'settings.view' },
-          { titleKey: 'nav.mikrotikSetup', href: '/admin/settings/isolation/mikrotik', requiredPermission: 'settings.view' },
-        ],
-      },
-      {
         titleKey: 'nav.referral',
         icon: <Gift className="w-4 h-4" />,
         requiredPermission: 'customers.view',
@@ -388,7 +377,6 @@ const NAV_TONE: Record<string, string> = {
   'nav.pppoe': 'ao-tone-blue',
   'nav.hotspot': 'ao-tone-sky',
   'nav.agent': 'ao-tone-violet',
-  'nav.isolation': 'ao-tone-amber',
   'nav.referral': 'ao-tone-red',
   'nav.invoices': 'ao-tone-violet',
   'nav.payment': 'ao-tone-emerald',
