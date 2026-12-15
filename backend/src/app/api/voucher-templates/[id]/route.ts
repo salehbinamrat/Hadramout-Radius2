@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { requirePermission } from '@/server/middleware/api-auth';
+import { saveVoucherTemplate, voucherTemplateSaveFailure } from '@/lib/voucher-template-save';
 
 // GET single template
 export async function GET(
@@ -38,58 +39,12 @@ export async function PUT(
     if (!authCheck.authorized) return authCheck.response;
 
     const { id } = await context.params;
-    const body = await request.json();
-    const { name, htmlTemplate, visualConfig, backgroundImage, isDefault, isActive, profileIds } = body;
-
-    if (isDefault) {
-      await prisma.voucherTemplate.updateMany({
-        where: { isDefault: true, id: { not: id } },
-        data: { isDefault: false },
-      });
-    }
-
-    await prisma.voucherTemplate.update({
-      where: { id },
-      data: {
-        ...(name !== undefined && { name: String(name).trim() }),
-        ...(htmlTemplate !== undefined && { htmlTemplate: String(htmlTemplate) }),
-        ...(visualConfig !== undefined && { visualConfig }),
-        ...(backgroundImage !== undefined && { backgroundImage }),
-        ...(isDefault !== undefined && { isDefault: Boolean(isDefault) }),
-        ...(isActive !== undefined && { isActive: Boolean(isActive) }),
-      },
-    });
-
-    if (Array.isArray(profileIds)) {
-      const validIds = profileIds.filter((x: unknown) => typeof x === 'string');
-      await prisma.$transaction([
-        prisma.hotspotProfile.updateMany({
-          where: { voucherTemplateId: id, id: { notIn: validIds } },
-          data: { voucherTemplateId: null },
-        }),
-        ...(validIds.length > 0
-          ? [
-              prisma.hotspotProfile.updateMany({
-                where: { id: { in: validIds } },
-                data: { voucherTemplateId: id },
-              }),
-            ]
-          : []),
-      ]);
-    }
-
-    const updated = await prisma.voucherTemplate.findUnique({
-      where: { id },
-      include: { profiles: { select: { id: true, name: true } } },
-    });
-
+    const updated = await saveVoucherTemplate(prisma, await request.json(), id);
     return NextResponse.json(updated);
-  } catch (error: any) {
-    console.error('Update template error:', error);
-    if (error.code === 'P2025') {
-      return NextResponse.json({ error: 'القالب غير موجود' }, { status: 404 });
-    }
-    return NextResponse.json({ error: 'تعذر تحديث القالب' }, { status: 500 });
+  } catch (error) {
+    const failure = voucherTemplateSaveFailure(error);
+    console.error('Update template error:', failure.code);
+    return NextResponse.json({ error: failure.error, code: failure.code }, { status: failure.status });
   }
 }
 
