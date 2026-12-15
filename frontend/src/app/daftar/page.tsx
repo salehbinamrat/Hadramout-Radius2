@@ -373,7 +373,7 @@ function DaftarPageInner() {
                     </button>
                   </div>
 
-                  {formData.latitude && formData.longitude && (
+                  {formData.latitude !== null && formData.longitude !== null && (
                     <div className="bg-green-500/10 border border-green-500/30 p-3 rounded-xl">
                       <p className="text-xs text-green-500 font-bold flex items-center gap-1.5">
                         <CheckCircle className="w-3.5 h-3.5" />

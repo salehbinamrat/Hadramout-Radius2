@@ -14,8 +14,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (idCardNumber != null && (typeof idCardNumber !== 'string' || !/^[0-9]{1,20}$/.test(idCardNumber))) {
+    if (idCardNumber != null && idCardNumber !== '' && (typeof idCardNumber !== 'string' || !/^[0-9]{1,20}$/.test(idCardNumber))) {
       return NextResponse.json({ error: 'رقم الهوية غير صالح' }, { status: 400 });
+    }
+
+    const parseCoordinate = (value: unknown, limit: number) => {
+      if (value == null || value === '') return null;
+      if (typeof value !== 'number' && typeof value !== 'string') return NaN;
+      if (typeof value === 'string' && !value.trim()) return NaN;
+      const number = Number(value);
+      return Number.isFinite(number) && Math.abs(number) <= limit ? number : NaN;
+    };
+    const parsedLatitude = parseCoordinate(latitude, 90);
+    const parsedLongitude = parseCoordinate(longitude, 180);
+    if (Number.isNaN(parsedLatitude) || Number.isNaN(parsedLongitude) ||
+        (parsedLatitude === null) !== (parsedLongitude === null)) {
+      return NextResponse.json({ error: 'إحداثيات الموقع غير صالحة' }, { status: 400 });
     }
 
     const existingRegistration = await prisma.registrationRequest.findUnique({
@@ -61,8 +75,8 @@ export async function POST(request: NextRequest) {
         profileId,
         notes: notes || null,
         referralCode: validReferralCode,
-        latitude: latitude ? parseFloat(latitude) : null,
-        longitude: longitude ? parseFloat(longitude) : null,
+        latitude: parsedLatitude,
+        longitude: parsedLongitude,
         idCardNumber: idCardNumber || null,
         idCardPhoto: idCardPhoto || null,
         areaId: areaId || null,

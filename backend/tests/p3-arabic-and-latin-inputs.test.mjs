@@ -98,3 +98,12 @@ test('Registration uses flexible bounded identity digits and Yemen timezone fall
   assert.match(company, /timezone: company\?\.timezone \|\| 'Asia\/Aden'/);
   assert.doesNotMatch(company, /Asia\/Jakarta/);
 });
+
+test('Registration preserves optional legacy identity values and validates coordinate pairs without dropping zero', () => {
+  const route = read('backend/src/app/api/registrations/route.ts');
+  const page = read('frontend/src/app/daftar/page.tsx');
+  assert.match(route, /idCardNumber != null && idCardNumber !== ''/);
+  assert.match(route, /latitude: parsedLatitude,\s*longitude: parsedLongitude/);
+  assert.match(route, /Number\.isNaN\(parsedLatitude\)/);
+  assert.match(page, /formData\.latitude !== null && formData\.longitude !== null/);
+});
