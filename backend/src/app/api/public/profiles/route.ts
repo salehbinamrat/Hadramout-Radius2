@@ -36,7 +36,7 @@ export async function GET() {
   } catch (error) {
     console.error('Get profiles error:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to load profiles' },
+      { success: false, error: 'تعذر تحميل باقات الاشتراك' },
       { status: 500 }
     );
   }

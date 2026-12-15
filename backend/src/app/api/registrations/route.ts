@@ -7,11 +7,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, phone, email, address, profileId, notes, referralCode, latitude, longitude, idCardNumber, idCardPhoto, areaId } = body;
 
-    if (!name || !phone || !address || !profileId) {
+    if (![name, phone, address, profileId].every(value => typeof value === 'string' && value.trim())) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
+        { error: 'الحقول المطلوبة غير مكتملة' },
         { status: 400 }
       );
+    }
+
+    if (idCardNumber != null && (typeof idCardNumber !== 'string' || !/^[0-9]{1,20}$/.test(idCardNumber))) {
+      return NextResponse.json({ error: 'رقم الهوية غير صالح' }, { status: 400 });
     }
 
     const existingRegistration = await prisma.registrationRequest.findUnique({
@@ -20,18 +24,18 @@ export async function POST(request: NextRequest) {
 
     if (existingRegistration) {
       return NextResponse.json(
-        { error: 'Phone number already registered' },
+        { error: 'رقم الهاتف مسجل في طلب سابق' },
         { status: 400 }
       );
     }
 
-    const profile = await prisma.pppoeProfile.findUnique({
-      where: { id: profileId },
+    const profile = await prisma.pppoeProfile.findFirst({
+      where: { id: profileId, isActive: true, hiddenFromPublic: false },
     });
 
     if (!profile) {
       return NextResponse.json(
-        { error: 'Invalid profile selected' },
+        { error: 'الباقة غير متاحة للتسجيل العام' },
         { status: 400 }
       );
     }
@@ -102,7 +106,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Registration submitted successfully',
+      message: 'تم إرسال طلب التسجيل بنجاح',
       registration: {
         id: registration.id,
         name: registration.name,
@@ -114,7 +118,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Registration submission error:', error);
     return NextResponse.json(
-      { error: 'Failed to submit registration' },
+      { error: 'تعذر إرسال طلب التسجيل' },
       { status: 500 }
     );
   }
