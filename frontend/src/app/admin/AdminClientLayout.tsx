@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -1059,8 +1061,7 @@ function AdminLayoutContent({
               </div>
             )}
             <div className={cn('min-w-0 flex-1', isCollapsed && 'lg:hidden')}>
-              <p className="truncate text-[15px] font-bold leading-tight text-foreground">{displayCompanyName(company.name)}</p>
-              <p className="truncate text-xs text-muted-foreground">{t('common.billingSystem')}</p>
+              <HadramoutBrand companyName={company.name} compact />
             </div>
             <button
               onClick={closeDrawer}
@@ -1147,7 +1148,7 @@ function AdminLayoutContent({
 
             {/* Breadcrumb (desktop) / company name (mobile) */}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground sm:hidden">{displayCompanyName(company.name)}</p>
+              <div className="min-w-0 text-foreground sm:hidden"><HadramoutBrand companyName={company.name} compact /></div>
               <nav aria-label="مسار التنقل" className="hidden min-w-0 sm:block">
                 <ol className="flex min-w-0 items-center gap-1.5 text-sm">
                   <li className="shrink-0"><Link href="/admin" className="ao-focus rounded text-muted-foreground hover:text-foreground">الإدارة</Link></li>

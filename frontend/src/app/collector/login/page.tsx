@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoginLogo } from '@/components/auth/LoginLogo';
@@ -78,7 +80,7 @@ export default function CollectorLoginPage() {
       {/* Mobile brand header */}
       <div className="lg:hidden bg-brand-600 px-6 pt-10 pb-8 flex-shrink-0">
         <span className="text-xs font-semibold text-blue-100">بوابة المحصلين</span>
-        <h1 className="text-3xl font-extrabold text-white mt-1 leading-tight">{companyName}</h1>
+        <h1 className="text-3xl font-extrabold text-white mt-1 leading-tight"><HadramoutBrand companyName={companyName} /></h1>
         <p className="text-sm text-blue-50/90 mt-2 leading-relaxed">
           تحصيل مستحقات المشتركين ميدانيًا وتسجيل المدفوعات وتلخيص الإيداعات اليومية.
         </p>
@@ -88,6 +90,7 @@ export default function CollectorLoginPage() {
       <div className="flex items-start justify-center w-full lg:w-[430px] lg:min-h-dvh bg-card border-r border-border px-4 pt-6 pb-6 sm:px-8 sm:pt-10 lg:pt-14 sm:pb-10 flex-shrink-0">
         <div className="w-full max-w-[320px]">
           <LoginLogo src={companyLogo} alt={companyName} fallbackIcon={Wallet} />
+           <div className="my-3 min-w-0 text-center text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
 
           <p className="text-center text-sm text-primary dark:text-[#a5b4fc] font-semibold mb-6">بوابة المحصلين</p>
 
@@ -159,7 +162,7 @@ export default function CollectorLoginPage() {
       <div className="hidden lg:flex flex-1 salfanet-featured bg-background items-center justify-center px-12 py-8">
         <div className="max-w-lg w-full">
           <span className="text-xs font-semibold text-primary dark:text-[#a5b4fc]">بوابة المحصلين</span>
-          <h1 className="text-4xl md:text-5xl font-extrabold leading-tight mt-2 mb-1 text-foreground">{companyName}</h1>
+          <h1 className="text-4xl md:text-5xl font-extrabold leading-tight mt-2 mb-1 text-foreground"><HadramoutBrand companyName={companyName} /></h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-primary" />
           <p className="text-base text-muted-foreground mb-8 leading-relaxed">
             بوابة المحصلين لتحصيل مستحقات المشتركين في مناطق العمل وتسجيل المدفوعات النقدية والتحويلات وتلخيص الإيداعات اليومية.
