@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -125,7 +127,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
         </div>
       )}
       <div className="min-w-0">
-        <p className="text-sm font-bold text-foreground truncate">{companyName || 'بوابة المحصلين'}</p>
+        <div className="min-w-0 text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
         <p className="text-xs text-muted-foreground">بوابة المحصلين</p>
       </div>
     </div>

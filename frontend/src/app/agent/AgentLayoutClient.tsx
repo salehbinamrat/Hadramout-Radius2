@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -117,9 +119,7 @@ function AgentSidebar({
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h1 className="text-xs font-bold tracking-wider text-gray-800 truncate max-w-[130px]">
-                  {company.name || t('agent.portal.title')}
-                </h1>
+                <div className="min-w-0 text-foreground"><HadramoutBrand companyName={company.name} compact /></div>
                 <p className="text-xs text-muted-foreground">{t('agent.portal.subtitle')}</p>
               </div>
             </div>

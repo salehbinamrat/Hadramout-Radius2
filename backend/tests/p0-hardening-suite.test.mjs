@@ -26,10 +26,11 @@ function loadPureTsModule(relPath) {
     .replace(/\breadonly\s+/g, '')
     // Remove generic type arguments on Map/Set: `new Map<...>(...)`
     .replace(/new\s+(Map|Set)<[^>]+>\(/g, 'new $1(')
+    .replace(/\)\s*:\s*ParsedProfileUsageDuration\s*\|\s*null\s*\{/g, ') {')
     // Remove return type annotations on functions/methods: `): ReturnType {`
     .replace(/\)\s*:\s*(?:void|boolean|number|string|bigint|Set<string>|CorsHeaderEntry\[\]|LocalRouterGuardDecision|MikrotikByteLimitAttrs|VoucherAuthorizationDecision|VoucherLoginMode|AccountAuthOwnership|number\s*\|\s*null|\{[\s\S]*?\})\s*\{/g, ') {')
     // Remove parameter & variable type annotations
-    .replace(/(\w+)\??\s*:\s*(?:bigint\s*\|\s*number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|bigint\s*\|\s*number\s*\|\s*null\s*\|\s*undefined|'IEC'\s*\|\s*'SI'|number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|string\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*null\s*\|\s*undefined|string\s*\|\s*undefined|RouterAuthModeLike\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null|LocalMikrotikTarget|AccountingPacketSample\[\]|VoucherQuotaInput|HeaderReader|NodeJS\.ProcessEnv|number\[\]|bigint|number|string|Set<string>|unknown)/g, '$1')
+    .replace(/(\w+)\??\s*:\s*(?:bigint\s*\|\s*number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|bigint\s*\|\s*number\s*\|\s*null\s*\|\s*undefined|'IEC'\s*\|\s*'SI'|number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|string\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*null|string\s*\|\s*undefined|RouterAuthModeLike\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null|LocalMikrotikTarget|AccountingPacketSample\[\]|VoucherQuotaInput|HeaderReader|NodeJS\.ProcessEnv|number\[\]|bigint|number|string|Set<string>|unknown)/g, '$1')
     // Strip object-typed single parameter annotations like `(params: { ... })`
     .replace(/\(\s*(\w+)\s*:\s*\{[\s\S]*?\}\s*\)/g, '($1)')
     // Replace `export const/function/class` with assignments to exports
