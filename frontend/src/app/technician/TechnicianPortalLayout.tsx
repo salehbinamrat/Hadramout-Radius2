@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -267,9 +269,7 @@ function TechSidebar({
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h1 className="text-xs font-bold tracking-wider text-gray-800 truncate max-w-[130px]">
-                  {company.name || t('techPortal.title')}
-                </h1>
+                <div className="min-w-0 text-foreground"><HadramoutBrand companyName={company.name} compact /></div>
                 <p className="text-xs text-muted-foreground">{t('techPortal.subtitle')}</p>
               </div>
             </div>
@@ -504,7 +504,7 @@ function TechnicianPortalInner({ children }: { children: React.ReactNode }) {
                 <Menu className="w-5 h-5 text-foreground" />
               </button>
               <div>
-                <h1 className="text-base font-bold text-foreground">{company.name || t('techPortal.title')}</h1>
+                <div className="min-w-0 text-foreground"><HadramoutBrand companyName={company.name} compact /></div>
                 <p className="text-[11px] text-muted-foreground">{tech?.name}</p>
               </div>
             </div>

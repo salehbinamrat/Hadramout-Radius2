@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -335,16 +337,18 @@ export default function CompanySettingsPage() {
               <div>
                 <label className="flex items-center gap-1.5 text-[11px] font-medium text-foreground mb-1">
                   <Building2 className="w-3 h-3" />
-                  {t('settings.companyName')}
+                  اسم الشبكة أو الشركة
                 </label>
                 <input
                   type="text"
                   value={settings.name}
                   onChange={(e) => setSettings({ ...settings, name: e.target.value })}
                   className="w-full px-2.5 py-1.5 text-sm border border-border rounded-lg bg-card focus:ring-1 focus:ring-ring focus:border-primary"
-                  placeholder="Nama perusahaan Anda"
+                  placeholder="مثال: نجم نت"
                   required
                 />
+                <p className="mt-1 text-xs text-muted-foreground">يظهر هذا الاسم منفصلاً عن هوية النظام الثابتة ولا يغيرها.</p>
+                <div className="mt-2 rounded-lg border border-border p-3 text-foreground"><HadramoutBrand companyName={settings.name} compact /></div>
               </div>
 
               {/* Email & Phone - 2 columns on desktop */}
