@@ -542,3 +542,24 @@ export function evaluateVoucherAuthorization(
     mikrotikByteLimits,
   };
 }
+
+export type ProfileUsageUnit = 'MINUTES' | 'HOURS' | 'DAYS';
+
+/** Existing numeric zero means unlimited only at this storage boundary. */
+export function storedUsageDurationToSeconds(value: number | null, unit: string): number | null {
+  return durationToSeconds(value === 0 ? null : value, unit);
+}
+export interface ParsedProfileUsageDuration {
+  duration: number | null;
+  unit: ProfileUsageUnit;
+}
+
+export function parseProfileUsageDuration(value: unknown, unit: unknown): ParsedProfileUsageDuration | null {
+  const cleanUnit = unit === undefined || unit === null || unit === '' ? 'HOURS' : unit;
+  if (cleanUnit !== 'MINUTES' && cleanUnit !== 'HOURS' && cleanUnit !== 'DAYS') return null;
+  if (value === undefined || value === null || value === '') return { duration: null, unit: cleanUnit };
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value.trim()))) return null;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 2147483647) return null;
+  return { duration: parsed === 0 ? null : parsed, unit: cleanUnit };
+}
