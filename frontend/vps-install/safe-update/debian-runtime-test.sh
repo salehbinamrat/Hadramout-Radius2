@@ -115,6 +115,7 @@ route="$origin/api/admin/system/changelog"
 node "$ROOT/backend/tests/server-update-auth-fixture.mjs" "$origin"
 node "$ROOT/backend/tests/session-export-runtime-fixture.mjs" "$origin"
 node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
+node "$ROOT/backend/tests/radius-duration-runtime-fixture.mjs"
 # Actual DB outage must make the real health API fail closed, then recover.
 service mariadb stop
 failed=false
