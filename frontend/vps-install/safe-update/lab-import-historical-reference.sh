@@ -18,8 +18,15 @@ node -e 'const l=require(process.argv[1]);const sha=/^[a-f0-9]{40}$/;if(l.format
 url=https://github.com/salehbinamrat/Hadramout-RADUIS.git
 git -C "$mirror" remote add historical "$url"
 policy_path=backend/src/server/server-update-policy.ts
+# Fetch the five pinned refs in one shallow transaction. Repeated depth-one
+# fetches can hit Git's shallow-file consistency guard in this mirror.
+refspecs=()
 while IFS=$'\t' read -r sha path blob policy; do
-  git -C "$mirror" -c http.followRedirects=false -c fetch.fsckObjects=true fetch --no-tags --no-recurse-submodules --depth=1 historical "$sha:refs/heads/reference-$sha"
+  refspecs+=("$sha:refs/heads/reference-$sha")
+done <"$out/refs.tsv"
+[ "${#refspecs[@]}" -eq 5 ]
+git -C "$mirror" -c http.followRedirects=false -c fetch.fsckObjects=true fetch --atomic --no-tags --no-recurse-submodules --depth=1 historical "${refspecs[@]}"
+while IFS=$'\t' read -r sha path blob policy; do
   [ "$(git -C "$mirror" rev-parse "refs/heads/reference-$sha^{commit}")" = "$sha" ]
   [ "$(git -C "$mirror" rev-parse "$sha:$path")" = "$blob" ]
   if [ "$policy" = absent ]; then
