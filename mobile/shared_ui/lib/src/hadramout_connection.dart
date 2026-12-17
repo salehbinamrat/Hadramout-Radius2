@@ -18,7 +18,7 @@ String? parseHadramoutPairing(String raw) {
     try {
       final data = jsonDecode(text);
       if (data is! Map || data['product'] != hadramoutMobileProduct ||
-          data['apiVersion'] != hadramoutMobileApiVersion || data['origin'] is! String) {
+          data['apiVersion'] is! int || data['apiVersion'] != hadramoutMobileApiVersion || data['origin'] is! String) {
         return null;
       }
       text = data['origin'] as String;
@@ -46,7 +46,7 @@ HadramoutConnectionInfo validateHadramoutConnection(Object? data, String role) {
       data['role'] != role || data['databaseReady'] != true || data['loginConfigured'] is! bool) {
     throw const HadramoutConnectionException('تعذر التحقق من هوية الخادم أو جاهزية قاعدة البيانات.');
   }
-  if (data['apiVersion'] != hadramoutMobileApiVersion) {
+  if (data['apiVersion'] is! int || data['apiVersion'] != hadramoutMobileApiVersion) {
     throw const HadramoutConnectionException('إصدار واجهة الخادم غير متوافق مع التطبيق.');
   }
   return HadramoutConnectionInfo(data['companyName']?.toString() ?? 'حضرموت راديوس',
@@ -62,6 +62,12 @@ Future<HadramoutConnectionInfo> probeHadramoutConnection(String origin, String r
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final response = await request.close();
+    if (response.statusCode == 429) {
+      throw const HadramoutConnectionException('طلبات اتصال كثيرة. حاول مرة أخرى لاحقًا.');
+    }
+    if (response.statusCode == 503) {
+      throw const HadramoutConnectionException('خدمة الخادم غير جاهزة حاليًا. تواصل مع المسؤول.');
+    }
     if (response.statusCode != 200) throw const HadramoutConnectionException('خدمة الربط غير متاحة أو غير متوافقة.');
     final bytes = <int>[];
     await for (final chunk in response) {
@@ -109,13 +115,25 @@ class _HadramoutServerSetupState extends State<HadramoutServerSetup> {
   @override
   void dispose() { _origin.dispose(); super.dispose(); }
   Future<void> _paste() async {
-    final clip = await Clipboard.getData('text/plain');
     if (!mounted || _busy) return;
-    final origin = parseHadramoutPairing(clip?.text ?? '');
-    if (origin == null) { setState(() => _message = 'بيانات الربط المنسوخة غير صالحة أو غير متوافقة.'); return; }
-    setState(() { _origin.text = origin; _message = null; });
+    setState(() { _busy = true; _message = null; });
+    try {
+      final clip = await Clipboard.getData('text/plain');
+      if (!mounted) return;
+      final origin = parseHadramoutPairing(clip?.text ?? '');
+      if (origin == null) {
+        setState(() => _message = 'بيانات الربط المنسوخة غير صالحة أو غير متوافقة.');
+        return;
+      }
+      setState(() => _origin.text = origin);
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذر قراءة الحافظة. أدخل عنوان الخادم يدويًا.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
   Future<void> _test() async {
+    if (!mounted || _busy) return;
     final origin = parseHadramoutPairing(_origin.text);
     if (origin == null) { setState(() => _message = 'أدخل عنوان HTTPS صالحًا دون مسار API أو بيانات اعتماد.'); return; }
     setState(() { _busy = true; _message = null; });
@@ -127,7 +145,7 @@ class _HadramoutServerSetupState extends State<HadramoutServerSetup> {
         return;
       }
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('تأكيد الخادم'), content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        title: const Text('تأكيد الخادم'), scrollable: true, content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(info.company), Text('إصدار النظام: ${info.version}'), SelectableText(origin, textDirection: TextDirection.ltr),
           const Text('تم التحقق من هوية الخدمة وتوافقها. تسجيل الدخول الفعلي لم يُختبر بعد. تحقق من العنوان مع مسؤول الشبكة.'),
         ]), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),

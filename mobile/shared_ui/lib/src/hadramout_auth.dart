@@ -5,11 +5,12 @@ const hadramoutBrand = Color(0xFF800020);
 
 String? normalizeHadramoutServer(String raw) {
   final text = raw.trim();
-  if (text.isEmpty || RegExp(r'\s').hasMatch(text)) return null;
+  if (text.isEmpty || text.length > 2048 ||
+      RegExp(r'[\s\x00-\x1F\x7F\\]').hasMatch(text)) return null;
   final candidate = text.contains('://') ? text : 'https://$text';
   final uri = Uri.tryParse(candidate);
   if (uri == null || !['http', 'https'].contains(uri.scheme) ||
-      uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasQuery ||
+      uri.host.isEmpty || uri.authority.contains('@') || uri.hasQuery ||
       uri.hasFragment || (uri.path.isNotEmpty && uri.path != '/')) {
     return null;
   }
@@ -19,7 +20,10 @@ String? normalizeHadramoutServer(String raw) {
     return null;
   }
   try {
+    if (uri.port < 1 || uri.port > 65535) return null;
     return uri.origin;
+  } on FormatException {
+    return null;
   } on StateError {
     return null;
   }
