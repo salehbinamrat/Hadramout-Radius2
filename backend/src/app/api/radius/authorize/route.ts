@@ -4,7 +4,7 @@ import { prisma } from "@/server/db/client";
 import { nowWIB } from "@/lib/timezone";
 import { voucherCalendarDeadlineMs } from "@/lib/voucher-calendar-validity";
 import {
-  durationToSeconds,
+  storedUsageDurationToSeconds,
   evaluateVoucherAuthorization,
   type AccountingPacketSample,
 } from "@/lib/radius-quota";
@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
 
     const activeSessionCount = radacctRows.filter((row) => row.acctstoptime === null).length;
 
-    const usageDurationSeconds = durationToSeconds(
+    const usageDurationSeconds = storedUsageDurationToSeconds(
       voucher.profile.usageDuration,
       voucher.profile.usageDurationUnit,
     );

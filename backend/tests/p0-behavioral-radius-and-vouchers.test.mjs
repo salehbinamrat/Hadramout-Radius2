@@ -11,6 +11,7 @@ function loadPureTsModule(relPath) {
   const src = fs.readFileSync(fullPath, 'utf8');
 
   const js = src
+    .replace(/\)\s*:\s*ParsedProfileUsageDuration\s*\|\s*null\s*\{/g, ') {')
     .replace(/^import\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace(/^import\s+type\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace(/export\s+type\s+\w+\s*=[\s\S]*?;\n/g, '')
@@ -247,6 +248,28 @@ test('P0.7-PortalCookie: extractPortalToken("customer", headers) extracts HttpOn
 
   const emptyHeaders = new Headers();
   assert.equal(portalCookie.extractPortalToken('customer', emptyHeaders), null);
+});
+
+test('P0: persisted zero remains unlimited without weakening finite duration policy', () => {
+  assert.equal(radiusQuota.storedUsageDurationToSeconds(0, 'HOURS'), null);
+  assert.equal(radiusQuota.storedUsageDurationToSeconds(null, 'HOURS'), null);
+  assert.equal(radiusQuota.storedUsageDurationToSeconds(15, 'MINUTES'), 900);
+  assert.throws(() => radiusQuota.durationToSeconds(0, 'HOURS'), /Invalid finite/);
+  assert.throws(() => radiusQuota.storedUsageDurationToSeconds(-1, 'HOURS'), /Invalid finite/);
+  assert.throws(() => radiusQuota.storedUsageDurationToSeconds(5, 'UNKNOWN'), /Unknown/);
+});
+
+test('P0: profile input stores canonical unlimited and rejects ambiguous or out-of-range periods', () => {
+  for (const input of [undefined, null, '', 0, '000']) {
+    assert.equal(radiusQuota.parseProfileUsageDuration(input, 'HOURS')?.duration, null);
+  }
+  const valid = radiusQuota.parseProfileUsageDuration(' 15 ', 'MINUTES');
+  assert.equal(valid?.duration, 15);
+  assert.equal(valid?.unit, 'MINUTES');
+  for (const input of [false, true, -1, '-1', 1.5, '1.5', '2e3', '15days', 2147483648]) {
+    assert.equal(radiusQuota.parseProfileUsageDuration(input, 'HOURS'), null);
+  }
+  assert.equal(radiusQuota.parseProfileUsageDuration(1, 'MONTHS'), null);
 });
 
 const calendarValidity = loadPureTsModule('backend/src/lib/voucher-calendar-validity.ts');

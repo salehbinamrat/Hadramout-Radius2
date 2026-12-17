@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from 'next/server'
 import { prisma } from '@/server/db/client'
 import { parseHotspotSpeed } from '@/lib/hotspot-speed'
+import { parseProfileUsageDuration } from '@/lib/radius-quota'
 import { syncProfileToRadius, syncExistingHotspotVoucherRates } from '@/server/services/radius/hotspot-sync.service'
 import { syncHotspotProfileToAllLocalRouters, deleteHotspotProfileFromAllLocalRouters } from '@/server/services/mikrotik/hotspot-profile.service'
 import { requirePermission } from '@/server/middleware/api-auth'
@@ -59,6 +60,8 @@ export async function POST(request: Request) {
       voucherTemplateId,
     } = body
 
+    const usage = parseProfileUsageDuration(usageDuration, usageDurationUnit)
+    if (!usage) return NextResponse.json({ error: 'مدة الاستخدام أو وحدتها غير صالحة' }, { status: 400 })
     const speed = parseHotspotSpeed(speedMode, requestedSpeed)
     // Validation
     if (speed === null || !name || !costPrice || !validityValue || !validityUnit) {
@@ -83,8 +86,8 @@ export async function POST(request: Request) {
         validityValue: parseInt(validityValue),
         validityUnit,
         usageQuota: usageQuota ? BigInt(usageQuota) : null,
-        usageDuration: usageDuration ? parseInt(usageDuration) : null,
-        usageDurationUnit: usageDurationUnit || 'HOURS',
+        usageDuration: usage.duration,
+        usageDurationUnit: usage.unit,
         agentAccess: agentAccess ?? true,
         eVoucherAccess: eVoucherAccess ?? true,
         voucherTemplateId: typeof voucherTemplateId === 'string' && voucherTemplateId.trim() ? voucherTemplateId.trim() : null,
@@ -160,6 +163,8 @@ export async function PUT(request: Request) {
 
     const sellingPrice = parseInt(costPrice) + (parseInt(resellerFee) || 0)
 
+    const usage = parseProfileUsageDuration(usageDuration, usageDurationUnit)
+    if (!usage) return NextResponse.json({ error: 'مدة الاستخدام أو وحدتها غير صالحة' }, { status: 400 })
     const speed = parseHotspotSpeed(speedMode, requestedSpeed)
     if (speed === null) return NextResponse.json({ error: 'إعدادات السرعة غير صالحة؛ اختر سرعة مفتوحة أو حدد الرفع والتنزيل' }, { status: 400 })
     const previous = await prisma.hotspotProfile.findUnique({ where: { id }, select: { name: true, speed: true } })
@@ -177,8 +182,8 @@ export async function PUT(request: Request) {
         validityValue: parseInt(validityValue),
         validityUnit,
         usageQuota: usageQuota ? BigInt(usageQuota) : null,
-        usageDuration: usageDuration ? parseInt(usageDuration) : null,
-        usageDurationUnit: usageDurationUnit || 'HOURS',
+        usageDuration: usage.duration,
+        usageDurationUnit: usage.unit,
         agentAccess,
         eVoucherAccess,
         isActive,

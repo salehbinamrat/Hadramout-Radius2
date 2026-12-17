@@ -1,4 +1,6 @@
 'use client';
+
+import { HadramoutBrand } from '@/components/HadramoutBrand';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
 import { useState, useEffect } from 'react';
@@ -152,7 +154,7 @@ export default function CustomerLoginPage() {
         <div className="relative z-10">
           <span className="text-xs font-semibold text-cyan-100">بوابة المشتركين</span>
           <h1 className="text-3xl font-extrabold text-white mt-1 leading-tight">
-            {companyName}
+            <HadramoutBrand companyName={companyName} />
           </h1>
           <p className="text-sm text-blue-100/80 mt-2 leading-relaxed">
             راجع فواتيرك وادفع إلكترونيًا وتابع حالة اشتراك الإنترنت في أي وقت.
@@ -176,6 +178,7 @@ export default function CustomerLoginPage() {
         <div className="w-full max-w-[320px]">
 
           <LoginLogo src={companyLogo} alt={companyName} fallbackIcon={Shield} />
+           <div className="my-3 min-w-0 text-center text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
 
           {/* Subtitle */}
           <p className="text-center text-sm text-primary font-semibold mb-6">
@@ -333,7 +336,7 @@ export default function CustomerLoginPage() {
             <span className="text-xs font-semibold text-primary">بوابة المشتركين</span>
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight mb-1 text-foreground">
-            {companyName}
+            <HadramoutBrand companyName={companyName} />
           </h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-cyan-500" />
               <p className="text-base text-muted-foreground mb-8 leading-relaxed">

@@ -6,7 +6,7 @@ import { sendDisconnectRequest } from "@/server/services/radius/coa.service";
 import { readVoucherUsageSnapshot } from "@/server/services/radius/radacct-retention";
 import {
   aggregateSessionsIdempotently,
-  durationToSeconds,
+  storedUsageDurationToSeconds,
   toNonNegativeBigInt,
   type AccountingPacketSample,
 } from "@/lib/radius-quota";
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
           voucher.profile.usageQuota !== null && voucher.profile.usageQuota !== undefined
             ? toNonNegativeBigInt(voucher.profile.usageQuota)
             : null;
-        const durationLimit = durationToSeconds(
+        const durationLimit = storedUsageDurationToSeconds(
           voucher.profile.usageDuration,
           voucher.profile.usageDurationUnit,
         );
