@@ -272,6 +272,7 @@ export default function VoucherVisualEditor({
   async function saveToServer(asDuplicate = false) {
     if (fileLock.current) return;
     fileLock.current = true;
+    drag.current = null;
     setFileBusy(true);
     setError('');
     setFileNotice('');
@@ -311,7 +312,8 @@ export default function VoucherVisualEditor({
         setError(typeof data?.error === 'string' ? data.error : fallback);
         return;
       }
-      if (!data || typeof data.id !== 'string' || !data.id || typeof data.name !== 'string') {
+      if (!data || typeof data.id !== 'string' || !data.id || typeof data.name !== 'string' ||
+          (isUpdate && data.id !== editingTemplateId)) {
         setError('لم يؤكد الخادم حفظ القالب. حدّث قائمة القوالب قبل إعادة المحاولة.');
         return;
       }
@@ -356,6 +358,8 @@ export default function VoucherVisualEditor({
   }
 
   function printA4Preview() {
+    if (fileLock.current) return;
+    const safeTitle = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const cardHtml = compileVisualDesignToHtml({
       size,
       mode: previewMode,
@@ -372,7 +376,7 @@ export default function VoucherVisualEditor({
     const cards = Array.from({ length: totalPerPage }, () => sampleFilled).join('');
     const win = window.open('', '_blank', 'width=900,height=700');
     if (!win) return;
-    win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><title>معاينة طباعة A4 — ${name}</title><style>@page{size:A4;margin:${a4.marginMm}mm;}body{margin:0;padding:${a4.marginMm}mm;background:#fff;}.grid{display:grid;grid-template-columns:repeat(${a4.columns}, ${size.width}mm);gap:${a4.gapMm}mm;justify-content:center;}</style></head><body><div class="grid">${cards}</div><script>window.print();</script></body></html>`);
+    win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><title>معاينة طباعة A4 — ${safeTitle}</title><style>@page{size:A4;margin:${a4.marginMm}mm;}body{margin:0;padding:${a4.marginMm}mm;background:#fff;}.grid{display:grid;grid-template-columns:repeat(${a4.columns}, ${size.width}mm);gap:${a4.gapMm}mm;justify-content:center;}</style></head><body><div class="grid">${cards}</div><script>window.print();</script></body></html>`);
     win.document.close();
   }
 
@@ -483,7 +487,7 @@ export default function VoucherVisualEditor({
   }
 
   function begin(e: PointerEvent<HTMLButtonElement>, item: CardElement) {
-    if (e.button !== 0 || !canvas.current) return;
+    if (fileLock.current || e.button !== 0 || !canvas.current) return;
     const bounds = canvas.current.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     setSelected(item.id);
@@ -502,7 +506,7 @@ export default function VoucherVisualEditor({
 
   function move(e: PointerEvent<HTMLButtonElement>) {
     const d = drag.current;
-    if (!d || d.pointer !== e.pointerId) return;
+    if (fileLock.current || !d || d.pointer !== e.pointerId) return;
     const next = moveCardElement(d.element, d.size, e.clientX - d.startX, e.clientY - d.startY, d.width, d.height);
     patch(d.id, { x: next.x, y: next.y });
   }
@@ -569,12 +573,12 @@ export default function VoucherVisualEditor({
                 </button>
               </>
             )}
-            <button type="button" className={button} onClick={printA4Preview}>
+            <button type="button" className={button} disabled={fileBusy} onClick={printA4Preview}>
               معاينة طباعة A4 / PDF
             </button>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <fieldset disabled={fileBusy} className="grid min-w-0 gap-4 border-0 p-0 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="space-y-3 min-w-0">
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-sm">
@@ -850,7 +854,7 @@ export default function VoucherVisualEditor({
                 </div>
               )}
             </div>
-          </div>
+          </fieldset>
         </div>
       )}
     </section>

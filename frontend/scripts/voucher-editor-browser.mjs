@@ -90,6 +90,27 @@ try{
  await page.getByRole('button',{name:'تصدير JSON',exact:true}).click();
  const serverDesign=JSON.parse(await readFile(await (await serverDownloaded).path(),'utf8'));
  assert.equal(serverDesign.background.base64,png);
+ console.log('CHECK: save locks edits and rejects an unrelated template response');
+ let releaseSave;
+ const saveGate=new Promise(resolve=>{releaseSave=resolve;});
+ let receivedSave;
+ const saveReceived=new Promise(resolve=>{receivedSave=resolve;});
+ await page.route('**/api/voucher-templates/saved-template',async route=>{
+   assert.equal(route.request().method(),'PUT');
+   receivedSave();
+   await saveGate;
+   await route.fulfill({json:{id:'unrelated-template',name:'قالب غير مرتبط'}});
+ });
+ await page.getByRole('button',{name:'تحديث القالب على الخادم',exact:true}).click();
+ await saveReceived;
+ try {
+   assert.equal(await name.isDisabled(),true);
+   assert.equal(await selector.isDisabled(),true);
+   assert.equal(await page.getByRole('button',{name:'معاينة طباعة A4 / PDF',exact:true}).isDisabled(),true);
+ } finally { releaseSave(); }
+ await page.getByText('لم يؤكد الخادم حفظ القالب. حدّث قائمة القوالب قبل إعادة المحاولة.',{exact:true}).waitFor();
+ assert.equal(await selector.inputValue(),'saved-template');
+ assert.equal(await name.inputValue(),'قالب محفوظ');
  await selector.selectOption('');
  await image.waitFor({state:'detached'});
  assert.equal(await mode.inputValue(),'different');
