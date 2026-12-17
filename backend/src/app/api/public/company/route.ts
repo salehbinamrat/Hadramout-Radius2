@@ -34,7 +34,7 @@ export async function GET() {
         footerTechnician: company?.footerTechnician || null,
         footerAgent: company?.footerAgent || null,
         footerCollector: company?.footerCollector || null,
-        timezone: company?.timezone || 'Asia/Jakarta',
+        timezone: company?.timezone || 'Asia/Aden',
         speedtestUrl: company?.speedtestUrl || null,
       }
     });
@@ -52,7 +52,7 @@ export async function GET() {
         footerTechnician: null,
         footerAgent: null,
         footerCollector: null,
-        timezone: 'Asia/Jakarta',
+        timezone: 'Asia/Aden',
       }
     });
   }
