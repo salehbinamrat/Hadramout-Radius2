@@ -18,7 +18,7 @@ import {
   type CardField,
   type CardSize,
 } from '@/lib/voucher-visual-layout';
-import { parseCardDesign, decodeDesignImage, MAX_DESIGN_BYTES, type CardDesign } from '@/lib/voucher-design-file';
+import { parseCardDesign, decodeDesignImage, designImageFromDataUrl, MAX_DESIGN_BYTES, type CardDesign } from '@/lib/voucher-design-file';
 
 interface ServerTemplate {
   id: string;
@@ -75,7 +75,6 @@ export default function VoucherVisualEditor({
   const [fileBusy, setFileBusy] = useState(false);
   const [fileNotice, setFileNotice] = useState('');
 
-  const imageBlob = useRef<Blob | null>(null);
   const fileLock = useRef(false);
   const imageRef = useRef<string | null>(null);
   const imageGeneration = useRef(0);
@@ -173,6 +172,9 @@ export default function VoucherVisualEditor({
       setError('اختر صورة PNG أو JPG أو WebP لا يتجاوز حجمها 5 MB.');
       return;
     }
+    fileLock.current = true;
+    setFileBusy(true);
+    setFileNotice('');
     const candidate = URL.createObjectURL(file);
     try {
       const probe = new Image();
@@ -189,20 +191,25 @@ export default function VoucherVisualEditor({
         reader.onerror = () => reject(new Error('image'));
         reader.readAsDataURL(file);
       });
+      if (generation !== imageGeneration.current) {
+        URL.revokeObjectURL(candidate);
+        return;
+      }
+      designImageFromDataUrl(dataUrl);
       if (imageRef.current?.startsWith('blob:')) URL.revokeObjectURL(imageRef.current);
       imageRef.current = candidate;
-      imageBlob.current = file;
       setImage(candidate);
       setBackgroundDataUrl(dataUrl);
     } catch {
       URL.revokeObjectURL(candidate);
       if (generation === imageGeneration.current) setError('تعذر قراءة الصورة أو أن أبعادها كبيرة جدًا.');
+    } finally {
+      fileLock.current = false;
+      setFileBusy(false);
     }
   }
 
-  function removeImage() {
-    if (fileLock.current) return;
-    imageBlob.current = null;
+  function clearImage() {
     imageGeneration.current++;
     if (imageRef.current?.startsWith('blob:')) URL.revokeObjectURL(imageRef.current);
     imageRef.current = null;
@@ -211,18 +218,30 @@ export default function VoucherVisualEditor({
     setError('');
   }
 
+  function removeImage() {
+    if (fileLock.current) return;
+    clearImage();
+  }
+
   function loadTemplate(tpl: ServerTemplate) {
+    if (fileLock.current) return;
+    clearImage();
+    drag.current = null;
     setEditingTemplateId(tpl.id);
     setName(tpl.name);
     setIsDefault(tpl.isDefault);
     setLinkedProfileIds((tpl.profiles || []).map((p) => p.id));
-    if (tpl.visualConfig) {
-      if (tpl.visualConfig.size) setSize(normalizeCardSize(tpl.visualConfig.size));
-      if (tpl.visualConfig.mode) setPreviewMode(tpl.visualConfig.mode);
-      if (tpl.visualConfig.fit) setFit(tpl.visualConfig.fit);
-      if (Array.isArray(tpl.visualConfig.items)) setItems(tpl.visualConfig.items);
-      if (tpl.visualConfig.a4) setA4(tpl.visualConfig.a4);
-    }
+    const config = tpl.visualConfig;
+    const nextSize = normalizeCardSize(config?.size ?? CARD_DEFAULT_SIZE);
+    setSize(nextSize);
+    setPreviewMode(config?.mode ?? 'different');
+    setFit(config?.fit ?? 'contain');
+    setA4(config?.a4 ?? DEFAULT_A4_SETTINGS);
+    setItems(Array.isArray(config?.items) ? config.items : [
+      sampleCardElement('username', 'username-1', nextSize),
+      constrainElement({ ...sampleCardElement('password', 'password-2', nextSize), y: 13 }, nextSize),
+    ]);
+    setField('username');
     setBackgroundDataUrl(tpl.backgroundImage || null);
     setImage(tpl.backgroundImage || null);
     setSelected(null);
@@ -235,19 +254,25 @@ export default function VoucherVisualEditor({
     setName('قالب جديد');
     setIsDefault(false);
     setLinkedProfileIds([]);
+    drag.current = null;
     setSize(CARD_DEFAULT_SIZE);
     setA4(DEFAULT_A4_SETTINGS);
+    setPreviewMode('different');
+    setFit('contain');
+    setSelected(null);
+    setField('username');
     setItems([
       sampleCardElement('username', 'username-1', CARD_DEFAULT_SIZE),
       constrainElement({ ...sampleCardElement('password', 'password-2', CARD_DEFAULT_SIZE), y: 13 }, CARD_DEFAULT_SIZE),
     ]);
-    removeImage();
+    clearImage();
     setFileNotice('جاهز لإنشاء قالب كرت جديد.');
   }
 
   async function saveToServer(asDuplicate = false) {
     if (fileLock.current) return;
     fileLock.current = true;
+    drag.current = null;
     setFileBusy(true);
     setError('');
     setFileNotice('');
@@ -261,6 +286,10 @@ export default function VoucherVisualEditor({
         backgroundDataUrl,
         a4,
       });
+      if (new Blob([htmlTemplate]).size > 65535) {
+        setError('صورة الخلفية تجعل قالب الطباعة أكبر من سعة التخزين الحالية (64 KB). قلّل حجمها قبل الحفظ. لم تُغيّر الصورة الأصلية.');
+        return;
+      }
       const payload = {
         name: targetName,
         htmlTemplate,
@@ -283,12 +312,17 @@ export default function VoucherVisualEditor({
         setError(typeof data?.error === 'string' ? data.error : fallback);
         return;
       }
-      if (!data || typeof data.id !== 'string' || !data.id || typeof data.name !== 'string') {
+      if (!data || typeof data.id !== 'string' || !data.id || typeof data.name !== 'string' ||
+          (isUpdate && data.id !== editingTemplateId)) {
         setError('لم يؤكد الخادم حفظ القالب. حدّث قائمة القوالب قبل إعادة المحاولة.');
         return;
       }
       setEditingTemplateId(data.id);
       setName(data.name);
+      if (asDuplicate) {
+        setIsDefault(false);
+        setLinkedProfileIds([]);
+      }
       await refreshServerData();
       setFileNotice(isUpdate ? 'تم تحديث القالب وحفظه على الخادم بنجاح.' : 'تم حفظ القالب على الخادم وربطه بالباقات بنجاح.');
     } catch {
@@ -324,6 +358,8 @@ export default function VoucherVisualEditor({
   }
 
   function printA4Preview() {
+    if (fileLock.current) return;
+    const safeTitle = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const cardHtml = compileVisualDesignToHtml({
       size,
       mode: previewMode,
@@ -340,27 +376,13 @@ export default function VoucherVisualEditor({
     const cards = Array.from({ length: totalPerPage }, () => sampleFilled).join('');
     const win = window.open('', '_blank', 'width=900,height=700');
     if (!win) return;
-    win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><title>معاينة طباعة A4 — ${name}</title><style>@page{size:A4;margin:${a4.marginMm}mm;}body{margin:0;padding:${a4.marginMm}mm;background:#fff;}.grid{display:grid;grid-template-columns:repeat(${a4.columns}, ${size.width}mm);gap:${a4.gapMm}mm;justify-content:center;}</style></head><body><div class="grid">${cards}</div><script>window.print();</script></body></html>`);
+    win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/><title>معاينة طباعة A4 — ${safeTitle}</title><style>@page{size:A4;margin:${a4.marginMm}mm;}body{margin:0;padding:${a4.marginMm}mm;background:#fff;}.grid{display:grid;grid-template-columns:repeat(${a4.columns}, ${size.width}mm);gap:${a4.gapMm}mm;justify-content:center;}</style></head><body><div class="grid">${cards}</div><script>window.print();</script></body></html>`);
     win.document.close();
   }
 
-  async function snapshotDesign(): Promise<CardDesign> {
-    const blob = imageBlob.current;
+  function snapshotDesign(): CardDesign {
     const snapshot = { version: 1, name, size, mode: previewMode, fit, items };
-    let background: CardDesign['background'] = null;
-    if (blob) {
-      const encoded = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('image')));
-        reader.onerror = () => reject(new Error('image'));
-        reader.readAsDataURL(blob);
-      });
-      background = {
-        type: blob.type as NonNullable<CardDesign['background']>['type'],
-        base64: encoded.slice(encoded.indexOf(',') + 1),
-      };
-    }
-    return parseCardDesign({ ...snapshot, background });
+    return parseCardDesign({ ...snapshot, background: designImageFromDataUrl(backgroundDataUrl) });
   }
 
   async function checkDesign() {
@@ -370,7 +392,7 @@ export default function VoucherVisualEditor({
     setError('');
     setFileNotice('');
     try {
-      const design = await snapshotDesign();
+      const design = snapshotDesign();
       if (new Blob([JSON.stringify(design)]).size > MAX_DESIGN_BYTES) throw new Error('size');
       await onValidateDesign(design);
       setFileNotice('اجتازت النسخة فحص الخادم بنجاح.');
@@ -389,7 +411,7 @@ export default function VoucherVisualEditor({
     setError('');
     setFileNotice('');
     try {
-      const design = await snapshotDesign();
+      const design = snapshotDesign();
       const result = new Blob([JSON.stringify(design)], { type: 'application/json' });
       if (result.size > MAX_DESIGN_BYTES) throw new Error('size');
       const url = URL.createObjectURL(result);
@@ -444,7 +466,6 @@ export default function VoucherVisualEditor({
       drag.current = null;
       if (imageRef.current?.startsWith('blob:')) URL.revokeObjectURL(imageRef.current);
       imageRef.current = url;
-      imageBlob.current = blob;
       setImage(url);
       setBackgroundDataUrl(importedDataUrl);
       url = null;
@@ -466,7 +487,7 @@ export default function VoucherVisualEditor({
   }
 
   function begin(e: PointerEvent<HTMLButtonElement>, item: CardElement) {
-    if (e.button !== 0 || !canvas.current) return;
+    if (fileLock.current || e.button !== 0 || !canvas.current) return;
     const bounds = canvas.current.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     setSelected(item.id);
@@ -485,7 +506,7 @@ export default function VoucherVisualEditor({
 
   function move(e: PointerEvent<HTMLButtonElement>) {
     const d = drag.current;
-    if (!d || d.pointer !== e.pointerId) return;
+    if (fileLock.current || !d || d.pointer !== e.pointerId) return;
     const next = moveCardElement(d.element, d.size, e.clientX - d.startX, e.clientY - d.startY, d.width, d.height);
     patch(d.id, { x: next.x, y: next.y });
   }
@@ -524,7 +545,9 @@ export default function VoucherVisualEditor({
               aria-label="القوالب المحفوظة على الخادم"
               className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
               value={editingTemplateId || ''}
+              disabled={fileBusy}
               onChange={(e) => {
+                if (fileLock.current) return;
                 const tpl = templates.find((t) => t.id === e.target.value);
                 if (tpl) loadTemplate(tpl);
                 else startNewTemplate();
@@ -550,12 +573,12 @@ export default function VoucherVisualEditor({
                 </button>
               </>
             )}
-            <button type="button" className={button} onClick={printA4Preview}>
+            <button type="button" className={button} disabled={fileBusy} onClick={printA4Preview}>
               معاينة طباعة A4 / PDF
             </button>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <fieldset disabled={fileBusy} className="grid min-w-0 gap-4 border-0 p-0 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="space-y-3 min-w-0">
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-sm">
@@ -831,7 +854,7 @@ export default function VoucherVisualEditor({
                 </div>
               )}
             </div>
-          </div>
+          </fieldset>
         </div>
       )}
     </section>

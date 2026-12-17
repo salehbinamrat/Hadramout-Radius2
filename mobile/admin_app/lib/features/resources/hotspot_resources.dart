@@ -22,7 +22,7 @@ final _api = ApiClient.instance;
 Widget _activePill(Json i) =>
     i['isActive'] == false ? const StatusPill(label: 'غير نشط', tone: Tone.neutral) : const StatusPill(label: 'نشط', tone: Tone.success);
 
-const _units = {'MINUTES': 'menit', 'HOURS': 'jam', 'DAYS': 'hari', 'MONTHS': 'bulan'};
+const _units = {'MINUTES': 'دقيقة', 'HOURS': 'ساعة', 'DAYS': 'يوم', 'MONTHS': 'شهر'};
 String validityText(Json? p) => p == null ? '-' : '${p['validityValue'] ?? '-'} ${_units[p['validityUnit']] ?? p['validityUnit'] ?? ''}';
 
 String _bytes(num b) {
@@ -69,8 +69,8 @@ CrudConfig hotspotProfilesConfig() {
   }
 
   return CrudConfig(
-    title: 'Profil Hotspot',
-    noun: 'Profil',
+    title: 'باقات Hotspot',
+    noun: 'الباقة',
     icon: Icons.wifi_rounded,
     tone: Tone.accent,
     fetch: (_) => _api.get('/api/hotspot/profiles'),
@@ -78,84 +78,84 @@ CrudConfig hotspotProfilesConfig() {
     titleOf: (p) => str(p, 'name') ?? '-',
     subtitleOf: (p) => '${p['speed'] ?? '-'} · ${validityText(p)}',
     metaOf: (p) => [
-      'Modal ${formatCurrency(numOf(p, 'costPrice'))}',
-      if (numOf(p, 'resellerFee') > 0) 'Fee agent ${formatCurrency(numOf(p, 'resellerFee'))}',
-      if (p['usageQuota'] != null) 'Kuota ${_bytes(numOf(p, 'usageQuota'))}',
+      'سعر التكلفة ${formatCurrency(numOf(p, 'costPrice'))}',
+      if (numOf(p, 'resellerFee') > 0) 'عمولة الوكيل ${formatCurrency(numOf(p, 'resellerFee'))}',
+      if (p['usageQuota'] != null) 'حجم البيانات ${_bytes(numOf(p, 'usageQuota'))}',
     ].join(' · '),
     trailingOf: (context, p) => AmountTrailing(amount: formatCurrency(numOf(p, 'sellingPrice')), pill: p['isActive'] == false ? _activePill(p) : null),
     sectionsOf: (context, p) => [
       DetailSection(
         title: 'السعر',
         rows: [
-          InfoRow('Harga jual', formatCurrency(numOf(p, 'sellingPrice'))),
-          InfoRow('Harga modal', formatCurrency(numOf(p, 'costPrice'))),
-          InfoRow('Fee agent', formatCurrency(numOf(p, 'resellerFee'))),
+          InfoRow('سعر البيع', formatCurrency(numOf(p, 'sellingPrice'))),
+          InfoRow('سعر التكلفة', formatCurrency(numOf(p, 'costPrice'))),
+          InfoRow('عمولة الوكيل', formatCurrency(numOf(p, 'resellerFee'))),
         ],
       ),
       DetailSection(
-        title: 'Layanan',
+        title: 'الخدمة',
         rows: [
-          InfoRow('Kecepatan', str(p, 'speed'), copyable: true),
-          InfoRow('Masa aktif', validityText(p)),
-          InfoRow('Kuota', p['usageQuota'] == null ? 'Tanpa batas' : _bytes(numOf(p, 'usageQuota'))),
-          InfoRow('Durasi pakai', p['usageDuration'] == null ? 'Tanpa batas' : '${p['usageDuration']} ${_units[p['usageDurationUnit']] ?? ''}'),
-          InfoRow('Perangkat bersamaan', str(p, 'sharedUsers')),
-          InfoRow('Group profile', str(p, 'groupProfile'), copyable: true),
-          InfoRow('Bisa dijual agent', p['agentAccess'] == true ? 'Ya' : 'Tidak'),
-          InfoRow('Dijual di e-voucher', p['eVoucherAccess'] == true ? 'Ya' : 'Tidak'),
+          InfoRow('السرعة', str(p, 'speed'), copyable: true),
+          InfoRow('مدة الصلاحية', validityText(p)),
+          InfoRow('حجم البيانات', p['usageQuota'] == null ? 'غير محدود' : _bytes(numOf(p, 'usageQuota'))),
+          InfoRow('زمن الاستخدام', p['usageDuration'] == null ? 'غير محدود' : '${p['usageDuration']} ${_units[p['usageDurationUnit']] ?? ''}'),
+          InfoRow('الأجهزة المتزامنة', str(p, 'sharedUsers')),
+          InfoRow('مجموعة الباقة', str(p, 'groupProfile'), copyable: true),
+          InfoRow('متاح للبيع للوكيل', p['agentAccess'] == true ? 'نعم' : 'لا'),
+          InfoRow('متاح في الكروت الإلكترونية', p['eVoucherAccess'] == true ? 'نعم' : 'لا'),
         ],
       ),
     ],
     fields: (p) => [
-      const FieldSpec('name', 'Nama profil', required: true, hint: 'mis. 1 Hari 5 Mbps'),
+      const FieldSpec('name', 'اسم الباقة', required: true, hint: 'مثال: يوم واحد بسرعة 5 Mbps'),
       const FieldSpec.section('السعر'),
-      const FieldSpec('costPrice', 'Harga modal (Rp)', type: FieldType.integer, required: true, min: 0),
-      const FieldSpec('resellerFee', 'Fee agent (Rp)', type: FieldType.integer, initial: 0, min: 0, helper: 'Harga jual = modal + fee agent.'),
-      const FieldSpec.section('Kecepatan'),
-      const FieldSpec('speedDownload', 'Download (Mbps)', type: FieldType.decimal, initial: 5, required: true),
-      const FieldSpec('speedUpload', 'Upload (Mbps)', type: FieldType.decimal, initial: 5, required: true),
-      const FieldSpec('speedBurst', 'Rate limit lengkap (burst)', hint: '5M/5M 10M/10M 4M/4M 8', helper: 'Kosongkan untuk memakai kecepatan di atas.'),
-      const FieldSpec.section('Masa aktif & batas'),
-      const FieldSpec('validityValue', 'Masa aktif', type: FieldType.integer, required: true, min: 1),
+      const FieldSpec('costPrice', 'سعر التكلفة', type: FieldType.integer, required: true, min: 0),
+      const FieldSpec('resellerFee', 'عمولة الوكيل', type: FieldType.integer, initial: 0, min: 0, helper: 'سعر البيع = سعر التكلفة + عمولة الوكيل.'),
+      const FieldSpec.section('السرعة'),
+      const FieldSpec('speedDownload', 'سرعة التنزيل (Mbps)', type: FieldType.decimal, initial: 5, required: true),
+      const FieldSpec('speedUpload', 'سرعة الرفع (Mbps)', type: FieldType.decimal, initial: 5, required: true),
+      const FieldSpec('speedBurst', 'حد السرعة الكامل (Burst)', hint: '5M/5M 10M/10M 4M/4M 8', helper: 'اتركه فارغًا لاستخدام السرعات أعلاه.'),
+      const FieldSpec.section('الصلاحية وحدود الاستخدام'),
+      const FieldSpec('validityValue', 'مدة الصلاحية', type: FieldType.integer, required: true, min: 1),
       const FieldSpec(
         'validityUnit',
-        'Satuan',
+        'الوحدة',
         type: FieldType.select,
         required: true,
         initial: 'HOURS',
-        options: [('MINUTES', 'Menit'), ('HOURS', 'Jam'), ('DAYS', 'Hari'), ('MONTHS', 'Bulan')],
+        options: [('MINUTES', 'دقائق'), ('HOURS', 'ساعات'), ('DAYS', 'أيام'), ('MONTHS', 'أشهر')],
       ),
-      const FieldSpec('usageQuotaValue', 'Kuota data', type: FieldType.integer, min: 0, helper: 'Kosongkan untuk tanpa batas.'),
-      const FieldSpec('usageQuotaUnit', 'Satuan kuota', type: FieldType.select, initial: 'MB', options: [('MB', 'MB'), ('GB', 'GB')]),
-      const FieldSpec('usageDuration', 'Batas durasi pakai', type: FieldType.integer, min: 0, helper: 'Total waktu online. Kosongkan untuk tanpa batas.'),
+      const FieldSpec('usageQuotaValue', 'حجم البيانات', type: FieldType.integer, min: 0, helper: 'اتركه فارغًا لعدم تحديد حد.'),
+      const FieldSpec('usageQuotaUnit', 'وحدة البيانات', type: FieldType.select, initial: 'MB', options: [('MB', 'MB'), ('GB', 'GB')]),
+      const FieldSpec('usageDuration', 'حد زمن الاستخدام', type: FieldType.integer, min: 0, helper: 'إجمالي زمن الاتصال الفعلي. اتركه فارغًا لعدم تحديد حد.'),
       const FieldSpec(
         'usageDurationUnit',
-        'Satuan durasi',
+        'وحدة زمن الاستخدام',
         type: FieldType.select,
         initial: 'HOURS',
-        options: [('MINUTES', 'Menit'), ('HOURS', 'Jam'), ('DAYS', 'Hari')],
+        options: [('MINUTES', 'دقائق'), ('HOURS', 'ساعات'), ('DAYS', 'أيام')],
       ),
-      const FieldSpec('sharedUsers', 'Perangkat bersamaan', type: FieldType.integer, initial: 1, min: 1),
-      const FieldSpec('groupProfile', 'Group profile RADIUS', initial: 'salfanetradius'),
-      const FieldSpec.section('Penjualan'),
-      const FieldSpec('agentAccess', 'Bisa dijual agent', type: FieldType.toggle, initial: true),
-      const FieldSpec('eVoucherAccess', 'Dijual di e-voucher online', type: FieldType.toggle, initial: true),
-      if (p != null) const FieldSpec('isActive', 'Profil aktif', type: FieldType.toggle, initial: true),
+      const FieldSpec('sharedUsers', 'الأجهزة المتزامنة', type: FieldType.integer, initial: 1, min: 1),
+      const FieldSpec('groupProfile', 'مجموعة باقات RADIUS', initial: 'salfanetradius'),
+      const FieldSpec.section('المبيعات'),
+      const FieldSpec('agentAccess', 'متاح للبيع للوكيل', type: FieldType.toggle, initial: true),
+      const FieldSpec('eVoucherAccess', 'متاح للبيع الإلكتروني', type: FieldType.toggle, initial: true),
+      if (p != null) const FieldSpec('isActive', 'باقة نشطة', type: FieldType.toggle, initial: true),
     ],
     initialOf: initial,
     create: (v) => _api.post('/api/hotspot/profiles', data: payload(v)),
     update: (p, v) => _api.put('/api/hotspot/profiles', data: {'id': p['id'], ...payload(v)}),
     delete: CrudRoutes.deleteWithQueryId('/api/hotspot/profiles'),
-    deleteMessage: (p) => 'Profil "${p['name']}" dihapus dari sistem dan dari router lokal.',
+    deleteMessage: (p) => 'سيتم حذف الباقة "${p['name']}" وفق سياسة النظام.',
     itemActions: [
-      CommonActions.confirmPost('متزامن ke راوتر', Icons.sync_rounded, (_) => '/api/hotspot/profiles/sync', body: (p) => {'profileId': p['id']}, long: true),
+      CommonActions.confirmPost('مزامنة إعدادات الباقة', Icons.sync_rounded, (_) => '/api/hotspot/profiles/sync', body: (p) => {'profileId': p['id']}, long: true),
     ],
     toolbar: [
       CommonActions.confirmPost(
-        'متزامن جميع profil',
+        'مزامنة جميع الباقات',
         Icons.sync_rounded,
         (_) => '/api/hotspot/profiles/sync',
-        confirm: 'Semua profil hotspot ditulis ulang ke RADIUS dan router lokal.',
+        confirm: 'تُزامن إعدادات الباقات مع RADIUS والراوترات المحلية المعنية.',
         long: true,
       ),
     ],
@@ -168,15 +168,15 @@ CrudConfig hotspotProfilesConfig() {
 final _themeRe = RegExp(r'(\.vc-theme\s*\{[^}]*?--vc-warna:\s*)(#[0-9a-fA-F]{3,8})([^}]*?--vc-teks:\s*)(#[0-9a-fA-F]{3,8})');
 
 const _voucherSwatches = [
-  ('#1d4ed8', 'Biru'),
-  ('#0f766e', 'Tosca'),
-  ('#15803d', 'Hijau'),
-  ('#ea580c', 'Oranye'),
-  ('#ff8c00', 'Oranye terang'),
-  ('#dc2626', 'Merah'),
-  ('#db2777', 'Pink'),
-  ('#7c3aed', 'Ungu'),
-  ('#111111', 'Hitam'),
+  ('#1d4ed8', 'أزرق'),
+  ('#0f766e', 'فيروزي'),
+  ('#15803d', 'أخضر'),
+  ('#ea580c', 'برتقالي'),
+  ('#ff8c00', 'برتقالي فاتح'),
+  ('#dc2626', 'أحمر'),
+  ('#db2777', 'وردي'),
+  ('#7c3aed', 'بنفسجي'),
+  ('#111111', 'أسود'),
 ];
 
 String? voucherTemplateColor(String html) => _themeRe.firstMatch(html)?.group(2)?.toLowerCase();
@@ -223,20 +223,20 @@ Future<FieldOptions> _loadTemplatePresets() async {
 }
 
 CrudConfig voucherTemplatesConfig() => CrudConfig(
-  title: 'Template Voucher',
-  noun: 'Template',
+  title: 'قوالب الكروت',
+  noun: 'القالب',
   icon: Icons.print_rounded,
   tone: Tone.violet,
   fetch: (_) => _api.get('/api/voucher-templates'),
   titleOf: (t) => str(t, 'name') ?? '-',
-  subtitleOf: (t) => t['isDefault'] == true ? 'Dipakai otomatis saat cetak' : null,
+  subtitleOf: (t) => t['isDefault'] == true ? 'يستخدم تلقائيًا عند الطباعة' : null,
   statusOf: _activePill,
   sectionsOf: (context, t) => [
     DetailSection(
       rows: [
-        InfoRow('Template utama', t['isDefault'] == true ? 'Ya' : 'Tidak'),
-        InfoRow('Status', t['isActive'] == false ? 'غير نشط' : 'نشط'),
-        InfoRow('Panjang HTML', '${(t['htmlTemplate'] as String?)?.length ?? 0} karakter'),
+        InfoRow('القالب الافتراضي', t['isDefault'] == true ? 'نعم' : 'لا'),
+        InfoRow('الحالة', t['isActive'] == false ? 'غير نشط' : 'نشط'),
+        InfoRow('طول HTML', '${(t['htmlTemplate'] as String?)?.length ?? 0} حرفًا'),
       ],
     ),
   ],
@@ -244,36 +244,36 @@ CrudConfig voucherTemplatesConfig() => CrudConfig(
     if (t == null)
       const FieldSpec(
         'preset',
-        'Mulai dari model',
+        'البدء من قالب جاهز',
         type: FieldType.select,
         loadOptions: _loadTemplatePresets,
-        helper: 'Isi HTML diambil dari model ini bila kolom HTML dikosongkan.',
+        helper: 'يُستخدم محتوى القالب الجاهز إذا تُرك حقل HTML فارغًا.',
       ),
-    const FieldSpec('name', 'Nama template', required: true),
+    const FieldSpec('name', 'اسم القالب', required: true),
     FieldSpec(
       'htmlTemplate',
-      'HTML template',
+      'قالب HTML',
       type: FieldType.multiline,
       required: t != null,
       helper:
-          "Variabel: {\$vs['code']}, {\$vs['secret']}, {\$vs['validity']}, {\$vs['quota']}, {\$vs['router_name']}, {number_format(\$vs['total'], 0, ',', '.')}. Edit besar lebih nyaman di web.",
+          "المتغيرات: {\$vs['code']}, {\$vs['secret']}, {\$vs['validity']}, {\$vs['quota']}, {\$vs['router_name']}, {number_format(\$vs['total'], 0, ',', '.')}. للتعديلات الكبيرة استخدم محرر الويب.",
     ),
-    const FieldSpec('isDefault', 'Jadikan template utama saat cetak', type: FieldType.toggle),
+    const FieldSpec('isDefault', 'تعيين كقالب افتراضي للطباعة', type: FieldType.toggle),
     const FieldSpec('isActive', 'نشط', type: FieldType.toggle, initial: true),
   ],
   create: (v) {
     final preset = _templatePresets[v.remove('preset')];
     if (isBlank(v['htmlTemplate'])) {
-      if (preset == null) throw ApiException('اختر model أو isi HTML template.');
+      if (preset == null) throw ApiException('اختر قالبًا جاهزًا أو أدخل محتوى HTML.');
       v['htmlTemplate'] = preset['htmlTemplate'];
     }
     return _api.post('/api/voucher-templates', data: v);
   },
   update: CrudRoutes.putById('/api/voucher-templates'),
   delete: CrudRoutes.deleteById('/api/voucher-templates'),
-  metaOf: (t) => voucherTemplateColor('${t['htmlTemplate'] ?? ''}') == null ? null : 'Warna ${voucherTemplateColor('${t['htmlTemplate']}')}',
+  metaOf: (t) => voucherTemplateColor('${t['htmlTemplate'] ?? ''}') == null ? null : 'اللون ${voucherTemplateColor('${t['htmlTemplate']}')}',
   itemActions: [
-    CrudAction('تعديل warna', Icons.palette_rounded, (ctx, t) async {
+    CrudAction('تعديل اللون', Icons.palette_rounded, (ctx, t) async {
       var html = '${t['htmlTemplate'] ?? ''}';
       if (_canEnableVoucherColor(html)) html = _enableVoucherColor(html);
       final current = voucherTemplateColor(html);
@@ -281,34 +281,34 @@ CrudConfig voucherTemplatesConfig() => CrudConfig(
         await showDialog<void>(
           context: ctx,
           builder: (dc) => AlertDialog(
-            title: const Text('Warna belum bisa diubah'),
-            content: const Text('Template ini tidak memakai variabel warna. Gunakan "Ganti dengan model" untuk memasang model bawaan, lalu ubah warnanya.'),
-            actions: [TextButton(onPressed: () => Navigator.of(dc).pop(), child: const Text('Mengerti'))],
+            title: const Text('لا يمكن تغيير اللون'),
+            content: const Text('هذا القالب لا يدعم متغيرات الألوان. اختر استبداله بقالب جاهز إذا أردت تعديل لونه.'),
+            actions: [TextButton(onPressed: () => Navigator.of(dc).pop(), child: const Text('فهمت'))],
           ),
         );
         return false;
       }
       return openForm(
         ctx,
-        title: 'Warna ${t['name'] ?? 'template'}',
+        title: 'لون ${t['name'] ?? 'القالب'}',
         fields: [
-          FieldSpec('swatch', 'اختر warna', type: FieldType.select, options: [for (final (hex, name) in _voucherSwatches) (hex, '$name  $hex')]),
+          FieldSpec('swatch', 'اختر اللون', type: FieldType.select, options: [for (final (hex, name) in _voucherSwatches) (hex, '$name  $hex')]),
           FieldSpec(
             'hex',
-            'Atau kode warna',
+            'أو أدخل رمز اللون',
             hint: '#1d4ed8',
-            helper: 'Dipakai bila diisi. Format #RRGGBB.',
+            helper: 'يستخدم عند إدخاله بصيغة #RRGGBB.',
             validator: (v, _) {
               final s = '${v ?? ''}'.trim();
-              return s.isEmpty || RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(s) ? null : 'Format #RRGGBB';
+              return s.isEmpty || RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(s) ? null : 'الصيغة المطلوبة #RRGGBB';
             },
           ),
         ],
         initial: {'swatch': _voucherSwatches.any((w) => w.$1 == current) ? current : null},
-        success: 'Warna template diubah.',
+        success: 'تم تعديل لون القالب.',
         onSubmit: (v) {
           final hex = isBlank(v['hex']) ? '${v['swatch'] ?? ''}' : '${v['hex']}'.trim().toLowerCase();
-          if (hex.isEmpty) throw ApiException('اختر warna dulu.');
+          if (hex.isEmpty) throw ApiException('اختر لونًا أولاً.');
           return _api.put(
             '/api/voucher-templates/${t['id']}',
             data: {'name': t['name'], 'htmlTemplate': setVoucherTemplateColor(html, hex), 'isDefault': t['isDefault'], 'isActive': t['isActive']},
@@ -317,17 +317,17 @@ CrudConfig voucherTemplatesConfig() => CrudConfig(
       );
     }, kind: ActionKind.primary),
     CommonActions.form(
-      'Ganti dengan model',
+      'استبدال بقالب جاهز',
       Icons.dashboard_customize_rounded,
       fields: (_) => const [
-        FieldSpec.note('Isi HTML template ini diganti dengan model bawaan. Nama dan status tetap.'),
-        FieldSpec('preset', 'Model', type: FieldType.select, required: true, loadOptions: _loadTemplatePresets),
+        FieldSpec.note('سيُستبدل محتوى HTML بقالب جاهز، مع بقاء الاسم والحالة.'),
+        FieldSpec('preset', 'القالب الجاهز', type: FieldType.select, required: true, loadOptions: _loadTemplatePresets),
       ],
-      submitLabel: 'Ganti',
-      success: 'Template diganti dengan model baru.',
+      submitLabel: 'استبدال',
+      success: 'تم استبدال القالب.',
       submit: (t, v) {
         final preset = _templatePresets['${v['preset']}'];
-        if (preset == null) throw ApiException('Model غير موجود.');
+        if (preset == null) throw ApiException('القالب الجاهز غير موجود.');
         return _api.put(
           '/api/voucher-templates/${t['id']}',
           data: {'name': t['name'], 'htmlTemplate': preset['htmlTemplate'], 'isDefault': t['isDefault'], 'isActive': t['isActive']},
@@ -337,19 +337,19 @@ CrudConfig voucherTemplatesConfig() => CrudConfig(
   ],
   toolbar: [
     CommonActions.confirmPost(
-      'Pasang template bawaan',
+      'إضافة القوالب الجاهزة',
       Icons.library_add_rounded,
       (_) => '/api/voucher-templates/presets',
       body: (_) => const {},
-      confirm: 'Menambahkan model yang belum ada: Kartu Standar 50/A4, Kartu Standar Besar 21/A4, Ringkas 50/A4, Mini 60/A4.',
+      confirm: 'إضافة القوالب الجاهزة غير الموجودة: قياسي 50/A4، كبير 21/A4، مختصر 50/A4، صغير 60/A4.',
     ),
   ],
 );
 
 /// Agent (reseller voucher) — mirrors /admin/hotspot/agent.
 CrudConfig agentsConfig() => CrudConfig(
-  title: 'Agent',
-  noun: 'Agent',
+  title: 'الوكيل',
+  noun: 'الوكيل',
   icon: Icons.storefront_rounded,
   tone: Tone.accent,
   fetch: (_) => _api.get('/api/hotspot/agents'),
@@ -358,7 +358,7 @@ CrudConfig agentsConfig() => CrudConfig(
   subtitleOf: (a) => str(a, 'phone'),
   metaOf: (a) => [
     str(mapOf(a, 'router'), 'name'),
-    if (mapOf(a, 'stats') != null) '${mapOf(mapOf(a, 'stats'), 'currentMonth')?['count'] ?? 0} terjual bulan ini',
+    if (mapOf(a, 'stats') != null) '${mapOf(mapOf(a, 'stats'), 'currentMonth')?['count'] ?? 0} كرت مباع هذا الشهر',
   ].whereType<String>().join(' · '),
   trailingOf: (context, a) => AmountTrailing(amount: formatCurrency(numOf(a, 'balance')), pill: _activePill(a)),
   figureLabel: 'الرصيد',
@@ -367,21 +367,21 @@ CrudConfig agentsConfig() => CrudConfig(
     DetailSection(
       rows: [
         InfoRow('الهاتف', str(a, 'phone'), copyable: true),
-        InfoRow('Email', str(a, 'email'), copyable: true),
+        InfoRow('البريد الإلكتروني', str(a, 'email'), copyable: true),
         InfoRow('العنوان', str(a, 'address')),
-        InfoRow('Router', str(mapOf(a, 'router'), 'name') ?? 'Semua router'),
-        InfoRow('Saldo minimum', a['minBalance'] == null ? null : formatCurrency(numOf(a, 'minBalance'))),
-        InfoRow('Terdaftar', formatDateOrNull(dateOf(a, 'createdAt'))),
-        InfoRow('Status', a['isActive'] == false ? 'غير نشط' : 'نشط'),
+        InfoRow('الراوتر', str(mapOf(a, 'router'), 'name') ?? 'جميع الراوترات'),
+        InfoRow('الحد الأدنى للرصيد', a['minBalance'] == null ? null : formatCurrency(numOf(a, 'minBalance'))),
+        InfoRow('تاريخ التسجيل', formatDateOrNull(dateOf(a, 'createdAt'))),
+        InfoRow('الحالة', a['isActive'] == false ? 'غير نشط' : 'نشط'),
       ],
     ),
   ],
   fields: (a) => [
-    const FieldSpec('name', 'Nama agent', required: true),
-    const FieldSpec('phone', 'No. HP (login agent)', type: FieldType.phone, required: true),
-    const FieldSpec('email', 'Email', type: FieldType.email),
+    const FieldSpec('name', 'اسم الوكيل', required: true),
+    const FieldSpec('phone', 'رقم هاتف تسجيل دخول الوكيل', type: FieldType.phone, required: true),
+    const FieldSpec('email', 'البريد الإلكتروني', type: FieldType.email),
     const FieldSpec('address', 'العنوان', type: FieldType.multiline),
-    FieldSpec('routerId', 'Router', type: FieldType.select, loadOptions: Lookups.routers, helper: 'Kosongkan: voucher agent berlaku di semua router.'),
+    FieldSpec('routerId', 'الراوتر', type: FieldType.select, loadOptions: Lookups.routers, helper: 'اتركه فارغًا لتكون كروت الوكيل عامة لجميع الراوترات.'),
     if (a != null) const FieldSpec('isActive', 'نشط', type: FieldType.toggle, initial: true),
   ],
   initialOf: (a) => {...a, 'routerId': mapOf(a, 'router')?['id'] ?? a['routerId']},
@@ -390,39 +390,39 @@ CrudConfig agentsConfig() => CrudConfig(
   delete: CrudRoutes.deleteWithQueryId('/api/hotspot/agents'),
   itemActions: [
     CommonActions.form(
-      'تعديل Saldo',
+      'تعديل الرصيد',
       Icons.account_balance_wallet_rounded,
       fields: (a) => [
-        FieldSpec.note('Saldo sekarang ${formatCurrency(numOf(a, 'balance'))}.'),
+        FieldSpec.note('الرصيد الحالي ${formatCurrency(numOf(a, 'balance'))}.'),
         const FieldSpec(
           'type',
-          'Jenis',
+          'نوع العملية',
           type: FieldType.select,
           required: true,
           initial: 'add',
-          options: [('add', 'إضافة رصيد'), ('subtract', 'Kurangi saldo')],
+          options: [('add', 'إضافة رصيد'), ('subtract', 'خصم الرصيد')],
         ),
-        const FieldSpec('amount', 'Jumlah (Rp)', type: FieldType.integer, required: true, min: 1),
+        const FieldSpec('amount', 'المبلغ', type: FieldType.integer, required: true, min: 1),
         const FieldSpec('note', 'ملاحظة'),
       ],
       submitLabel: 'حفظ',
       submit: (a, v) => _api.post('/api/hotspot/agents/balance', data: {'agentId': a['id'], ...v}),
-      success: 'Saldo agent diperbarui.',
+      success: 'تم تحديث رصيد الوكيل.',
       kind: ActionKind.primary,
     ),
-    CrudAction('Riwayat penjualan', Icons.receipt_long_rounded, (ctx, a) async {
+    CrudAction('سجل المبيعات', Icons.receipt_long_rounded, (ctx, a) async {
       await Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => AgentHistoryScreen(agent: a)));
       return false;
     }),
   ],
   bulkActions: [
-    CrudAction('Aktifkan', Icons.play_circle_outline_rounded, (ctx, sel) async {
+    CrudAction('تفعيل', Icons.play_circle_outline_rounded, (ctx, sel) async {
       for (final a in (sel['items'] as List).cast<Json>()) {
         await _api.put('/api/hotspot/agents', data: {'id': a['id'], 'isActive': true});
       }
       return true;
     }),
-    CrudAction('Nonaktifkan', Icons.pause_circle_outline_rounded, (ctx, sel) async {
+    CrudAction('تعطيل', Icons.pause_circle_outline_rounded, (ctx, sel) async {
       for (final a in (sel['items'] as List).cast<Json>()) {
         await _api.put('/api/hotspot/agents', data: {'id': a['id'], 'isActive': false});
       }
@@ -472,19 +472,19 @@ class _AgentHistoryScreenState extends State<AgentHistoryScreen> {
   Widget build(BuildContext context) {
     final list = extractList(_data, listKey: 'sales');
     return Scaffold(
-      appBar: AppBar(title: Text('Penjualan ${widget.agent['name'] ?? ''}'), actions: const [GuideAction()]),
+      appBar: AppBar(title: Text('مبيعات ${widget.agent['name'] ?? ''}'), actions: const [GuideAction()]),
       body: ListView(
         padding: EdgeInsets.fromLTRB(Gap.page, Gap.sm, Gap.page, listBottomPadding(context)),
         children: [
           Row(
             children: [
-              IconButton(tooltip: 'Bulan sebelumnya', icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _shift(-1)),
+              IconButton(tooltip: 'الشهر السابق', icon: const Icon(Icons.chevron_left_rounded), onPressed: () => _shift(-1)),
               Expanded(
                 child: Center(
                   child: Text(formatDate(_month).split(' ').skip(1).join(' '), style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
-              IconButton(tooltip: 'Bulan berikutnya', icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _shift(1)),
+              IconButton(tooltip: 'الشهر التالي', icon: const Icon(Icons.chevron_right_rounded), onPressed: () => _shift(1)),
             ],
           ),
           if (_error != null) Text(_error!, style: TextStyle(color: context.tone(Tone.danger))),
@@ -500,10 +500,10 @@ class _AgentHistoryScreenState extends State<AgentHistoryScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: LabeledFigure(label: 'Voucher terjual', value: '${_data!['count'] ?? list.length}', valueSize: 18),
+                      child: LabeledFigure(label: 'الكروت المباعة', value: '${_data!['count'] ?? list.length}', valueSize: 18),
                     ),
                     Expanded(
-                      child: LabeledFigure(label: 'Komisi agent', value: formatCurrency(numOf(_data, 'total')), valueSize: 18),
+                      child: LabeledFigure(label: 'عمولة الوكيل', value: formatCurrency(numOf(_data, 'total')), valueSize: 18),
                     ),
                   ],
                 ),
@@ -535,51 +535,51 @@ CrudConfig vouchersConfig() {
   List<Json> sel(Json s) => (s['items'] as List).cast<Json>();
 
   return CrudConfig(
-    title: 'Voucher Hotspot',
-    noun: 'Voucher',
+    title: 'كروت Hotspot',
+    noun: 'الكرت',
     icon: Icons.confirmation_number_rounded,
     fetch: (q) => _api.get('/api/hotspot/voucher', query: {...q}),
     listKey: 'vouchers',
     pageSize: 100,
     searchParam: 'search',
-    searchHint: 'بحث في kode كرت أو batch',
-    filters: const [('all', 'الكل'), ('WAITING', 'لم dipakai'), ('ACTIVE', 'نشط'), ('EXPIRED', 'Kedaluwarsa')],
-    fetchLimitNote: 'Menampilkan maksimal 300 voucher terbaru. Gunakan pencarian untuk batch tertentu.',
+    searchHint: 'البحث برقم الكرت أو الدفعة',
+    filters: const [('all', 'الكل'), ('WAITING', 'غير مستخدم'), ('ACTIVE', 'نشط'), ('EXPIRED', 'منتهي الصلاحية')],
+    fetchLimitNote: 'استخدم البحث للوصول إلى الكروت والدفعات المطلوبة.',
     titleOf: (v) => str(v, 'code') ?? '-',
     subtitleOf: (v) => [str(profileOf(v), 'name'), str(v, 'batchCode')].whereType<String>().join(' · '),
     metaOf: (v) => [
       str(mapOf(v, 'agent'), 'name'),
       str(mapOf(v, 'router'), 'name'),
-      if (v['expiresAt'] != null) 'Exp ${formatDateTimeOrNull(dateOf(v, 'expiresAt'))}',
+      if (v['expiresAt'] != null) 'انتهاء الصلاحية ${formatDateTimeOrNull(dateOf(v, 'expiresAt'))}',
     ].whereType<String>().join(' · '),
     toneOf: (v) => statusTone(str(v, 'status') ?? 'WAITING'),
     trailingOf: (context, v) => StatusPill.status(str(v, 'status') ?? 'WAITING'),
-    figureLabel: 'Harga jual',
+    figureLabel: 'سعر البيع',
     figureOf: (v) => formatCurrency(numOf(profileOf(v), 'sellingPrice')),
     sectionsOf: (context, v) => [
       DetailSection(
-        title: 'Login',
+        title: 'بيانات الدخول',
         rows: [
-          InfoRow('Kode / Username', str(v, 'code'), copyable: true),
-          InfoRow('Password', str(v, 'password') ?? 'Sama dengan kode', copyable: v['password'] != null),
-          InfoRow('Masa berlaku', validityText(profileOf(v))),
+          InfoRow('رقم الكرت / اسم المستخدم', str(v, 'code'), copyable: true),
+          InfoRow('كلمة المرور', str(v, 'password') ?? 'غير محفوظة', copyable: v['password'] != null),
+          InfoRow('مدة الصلاحية', validityText(profileOf(v))),
         ],
       ),
       DetailSection(
-        title: 'Pemakaian',
+        title: 'الاستخدام',
         rows: [
-          InfoRow('Login pertama', formatDateTimeOrNull(dateOf(v, 'firstLoginAt'))),
+          InfoRow('أول تسجيل دخول', formatDateTimeOrNull(dateOf(v, 'firstLoginAt'))),
           InfoRow('منتهي', formatDateTimeOrNull(dateOf(v, 'expiresAt'))),
-          InfoRow('Dipakai oleh', str(v, 'lastUsedBy')),
+          InfoRow('آخر مستخدم', str(v, 'lastUsedBy')),
         ],
       ),
       DetailSection(
-        title: 'Asal',
+        title: 'بيانات الإصدار',
         rows: [
-          InfoRow('Batch', str(v, 'batchCode'), copyable: true),
-          InfoRow('Router', str(mapOf(v, 'router'), 'name')),
-          InfoRow('Agent', str(mapOf(v, 'agent'), 'name')),
-          InfoRow('Dibuat', formatDateTimeOrNull(dateOf(v, 'createdAt'))),
+          InfoRow('الدفعة', str(v, 'batchCode'), copyable: true),
+          InfoRow('الراوتر', str(mapOf(v, 'router'), 'name')),
+          InfoRow('الوكيل', str(mapOf(v, 'agent'), 'name')),
+          InfoRow('تاريخ الإنشاء', formatDateTimeOrNull(dateOf(v, 'createdAt'))),
         ],
       ),
     ],
@@ -629,54 +629,54 @@ CrudConfig vouchersConfig() {
       CrudAction('مشاركة', Icons.share_rounded, (ctx, v) async {
         final p = profileOf(v);
         await Share.share(
-          'Voucher internet ${str(p, 'name') ?? ''}\nKode: ${v['code']}${v['password'] != null ? '\nPassword: ${v['password']}' : ''}\nMasa berlaku: ${validityText(p)}',
+          'كرت إنترنت ${str(p, 'name') ?? ''}\nرقم الكرت: ${v['code']}${v['password'] != null ? '\nكلمة المرور: ${v['password']}' : ''}\nمدة الصلاحية: ${validityText(p)}',
         );
         return false;
       }),
-      CrudAction('Cetak', Icons.print_rounded, (ctx, v) async {
+      CrudAction('طباعة', Icons.print_rounded, (ctx, v) async {
         await showVoucherPrintSheet(ctx, [v]);
         return false;
       }),
-      CrudAction('Kirim ke WhatsApp', Icons.chat_rounded, (ctx, v) => _sendWa(ctx, [v])),
+      CrudAction('إرسال عبر واتساب', Icons.chat_rounded, (ctx, v) => _sendWa(ctx, [v])),
       CrudAction(
-        'حذف seluruh batch',
+        'حذف الدفعة كاملة',
         Icons.delete_sweep_rounded,
         (ctx, v) async {
           final ok = await confirmAction(
             ctx,
             title: 'حذف الدفعة ${v['batchCode']}?',
-            message: 'Semua voucher di batch ini dihapus.',
-            confirmLabel: 'حذف batch',
+            message: 'سيتم حذف جميع كروت هذه الدفعة.',
+            confirmLabel: 'حذف الدفعة',
             destructive: true,
           );
           if (!ok || !ctx.mounted) return false;
-          return runAction(ctx, () => _api.delete('/api/hotspot/voucher', query: {'batchCode': v['batchCode']}), success: 'Batch dihapus.');
+          return runAction(ctx, () => _api.delete('/api/hotspot/voucher', query: {'batchCode': v['batchCode']}), success: 'تم حذف الدفعة.');
         },
         kind: ActionKind.danger,
         visible: (v) => v['batchCode'] != null,
       ),
     ],
     bulkActions: [
-      CrudAction('Cetak', Icons.print_rounded, (ctx, s) async {
+      CrudAction('طباعة', Icons.print_rounded, (ctx, s) async {
         await showVoucherPrintSheet(ctx, sel(s));
         return false;
       }),
-      CrudAction('Kirim ke WhatsApp', Icons.chat_rounded, (ctx, s) => _sendWa(ctx, sel(s))),
+      CrudAction('إرسال عبر واتساب', Icons.chat_rounded, (ctx, s) => _sendWa(ctx, sel(s))),
       CrudAction(
-        'تعديل profil / راوتر / agent',
+        'تعديل الباقة / الراوتر / الوكيل',
         Icons.edit_rounded,
         (ctx, s) => openForm(
           ctx,
-          title: 'تعديل ${sel(s).length} Voucher',
+          title: 'تعديل ${sel(s).length} كرت',
           fields: [
-            const FieldSpec.note('Kosongkan yang tidak diubah.'),
-            FieldSpec('profileId', 'Profil', type: FieldType.select, loadOptions: Lookups.hotspotProfiles),
-            FieldSpec('routerId', 'Router', type: FieldType.select, loadOptions: Lookups.routers),
-            const FieldSpec('clearRouter', 'Lepas dari router', type: FieldType.toggle),
-            FieldSpec('agentId', 'Agent', type: FieldType.select, loadOptions: Lookups.agents),
-            const FieldSpec('clearAgent', 'Lepas dari agent', type: FieldType.toggle),
+            const FieldSpec.note('اترك الحقول التي لا تريد تعديلها فارغة.'),
+            FieldSpec('profileId', 'الباقة', type: FieldType.select, loadOptions: Lookups.hotspotProfiles),
+            FieldSpec('routerId', 'الراوتر', type: FieldType.select, loadOptions: Lookups.routers),
+            const FieldSpec('clearRouter', 'إلغاء تخصيص الراوتر', type: FieldType.toggle),
+            FieldSpec('agentId', 'الوكيل', type: FieldType.select, loadOptions: Lookups.agents),
+            const FieldSpec('clearAgent', 'إلغاء تخصيص الوكيل', type: FieldType.toggle),
           ],
-          success: 'Voucher diperbarui.',
+          success: 'تم تحديث الكروت.',
           onSubmit: (v) => _api.patch(
             '/api/hotspot/voucher',
             data: {
@@ -692,8 +692,8 @@ CrudConfig vouchersConfig() {
       CrudAction('حذف', Icons.delete_outline_rounded, (ctx, s) async {
         final ok = await confirmAction(
           ctx,
-          title: 'حذف ${sel(s).length} Voucher?',
-          message: 'Voucher dihapus dari sistem, RADIUS, dan MikroTik.',
+          title: 'حذف ${sel(s).length} كرت؟',
+          message: 'سيتم حذف الكروت المحددة من النظام وفق سياسة RADIUS.',
           confirmLabel: 'حذف',
           destructive: true,
         );
@@ -706,33 +706,33 @@ CrudConfig vouchersConfig() {
               'voucherIds': [for (final x in sel(s)) x['id']],
             },
           ),
-          success: 'Voucher dihapus.',
+          success: 'تم حذف الكروت.',
         );
       }, kind: ActionKind.danger),
     ],
     toolbar: [
-      CrudAction('Profil hotspot', Icons.wifi_rounded, (ctx, _) async {
+      CrudAction('باقات Hotspot', Icons.wifi_rounded, (ctx, _) async {
         await CrudListScreen.open(ctx, hotspotProfilesConfig());
         return true;
       }),
-      CrudAction('Template cetak', Icons.print_rounded, (ctx, _) async {
+      CrudAction('قوالب الطباعة', Icons.print_rounded, (ctx, _) async {
         await CrudListScreen.open(ctx, voucherTemplatesConfig());
         return false;
       }),
-      CrudAction('Pesanan e-voucher', Icons.shopping_bag_rounded, (ctx, _) async {
+      CrudAction('طلبات الكروت الإلكترونية', Icons.shopping_bag_rounded, (ctx, _) async {
         await CrudListScreen.open(ctx, evoucherOrdersConfig());
         return false;
       }),
-      CrudAction('Impor dari CSV', Icons.upload_file_rounded, (ctx, _) async {
+      CrudAction('استيراد CSV', Icons.upload_file_rounded, (ctx, _) async {
         Json? out;
         final ok = await openForm(
           ctx,
-          title: 'Impor Voucher',
-          submitLabel: 'اختر file CSV',
+          title: 'استيراد الكروت',
+          submitLabel: 'اختر ملف CSV',
           fields: [
-            const FieldSpec.note('File CSV berisi kolom "code" (satu kode per baris). Unduh template dari menu ini bila perlu.'),
-            FieldSpec('profileId', 'Profil hotspot', type: FieldType.select, required: true, loadOptions: Lookups.hotspotProfiles),
-            const FieldSpec('batchCode', 'Kode batch', hint: 'Kosongkan untuk dibuat otomatis'),
+            const FieldSpec.note('يحتوي ملف CSV على عمود "code" (كود واحد في كل سطر). يمكنك تنزيل النموذج من هذه القائمة.'),
+            FieldSpec('profileId', 'باقات Hotspot', type: FieldType.select, required: true, loadOptions: Lookups.hotspotProfiles),
+            const FieldSpec('batchCode', 'رمز الدفعة', hint: 'اتركه فارغًا للإنشاء التلقائي'),
           ],
           onSubmit: (v) async {
             final res = await pickAndUpload(
@@ -741,21 +741,21 @@ CrudConfig vouchersConfig() {
               extensions: ['csv'],
               fields: {'profileId': v['profileId'], if ((v['batchCode'] ?? '').toString().isNotEmpty) 'batchCode': v['batchCode']},
             );
-            if (res == null) throw ApiException('لا يوجد file الذي diimpor.');
+            if (res == null) throw ApiException('لم يتم اختيار ملف للاستيراد.');
             out = res is Map ? mapOf(res.cast<String, dynamic>(), 'results') : null;
           },
         );
         if (ok && ctx.mounted) {
           final failed = numOf(out, 'failed');
-          showToast(ctx, '${numOf(out, 'success')} voucher diimpor${failed > 0 ? ', $failed gagal (kode sudah ada atau baris kosong)' : ''}.');
+          showToast(ctx, 'تم استيراد ${numOf(out, 'success')} كرت${failed > 0 ? '، تعذر استيراد $failed (كود مكرر أو سطر فارغ)' : ''}.');
         }
         return ok;
       }),
-      CrudAction('Template impor CSV', Icons.grid_on_rounded, (ctx, _) async {
+      CrudAction('نموذج استيراد CSV', Icons.grid_on_rounded, (ctx, _) async {
         await downloadAndShare(ctx, '/api/hotspot/voucher/bulk', 'template-voucher.csv', query: {'type': 'template'});
         return false;
       }),
-      CrudAction('Ekspor Excel', Icons.ios_share_rounded, (ctx, _) async {
+      CrudAction('تصدير Excel', Icons.ios_share_rounded, (ctx, _) async {
         await downloadAndShare(
           ctx,
           '/api/hotspot/voucher/export',
@@ -765,18 +765,18 @@ CrudConfig vouchersConfig() {
         return false;
       }),
       CommonActions.confirmPost(
-        'متزامن ulang ke RADIUS',
+        'إعادة مزامنة الكروت مع RADIUS',
         Icons.sync_rounded,
         (_) => '/api/hotspot/voucher/resync',
-        confirm: 'Semua voucher ditulis ulang ke RADIUS dan router.',
+        confirm: 'تُعاد مزامنة الكروت المؤهلة مع جداول RADIUS المركزية فقط، دون نسخها إلى حسابات الراوتر المحلية.',
         long: true,
       ),
-      CommonActions.confirmPost('Perbarui status', Icons.update_rounded, (_) => '/api/hotspot/voucher/sync-status', long: true),
+      CommonActions.confirmPost('تحديث الحالة', Icons.update_rounded, (_) => '/api/hotspot/voucher/sync-status', long: true),
       CommonActions.confirmPost(
-        'حذف الذي kedaluwarsa',
+        'حذف الكروت المنتهية',
         Icons.auto_delete_rounded,
         (_) => '/api/hotspot/voucher/delete-expired',
-        confirm: 'Semua voucher berstatus kedaluwarsa dihapus permanen.',
+        confirm: 'سيتم حذف جميع الكروت المنتهية نهائيًا.',
         kind: ActionKind.danger,
         long: true,
       ),
@@ -787,10 +787,10 @@ CrudConfig vouchersConfig() {
 Future<bool> _sendWa(BuildContext ctx, List<Json> vouchers) {
   return openForm(
     ctx,
-    title: 'Kirim ${vouchers.length} Voucher',
-    submitLabel: 'Kirim',
-    fields: const [FieldSpec('phone', 'No. WhatsApp tujuan', type: FieldType.phone, required: true, hint: '08xxxxxxxxxx')],
-    success: 'Voucher dikirim ke WhatsApp.',
+    title: 'إرسال ${vouchers.length} كرت',
+    submitLabel: 'إرسال',
+    fields: const [FieldSpec('phone', 'رقم واتساب المستلم', type: FieldType.phone, required: true, hint: '9677xxxxxxxx')],
+    success: 'تم إرسال الكروت عبر واتساب.',
     onSubmit: (v) => _api.post(
       '/api/hotspot/voucher/send-whatsapp',
       data: {
@@ -811,13 +811,13 @@ Future<bool> _sendWa(BuildContext ctx, List<Json> vouchers) {
 
 /// Pesanan e-voucher online — mirrors /admin/hotspot/evoucher.
 CrudConfig evoucherOrdersConfig() => CrudConfig(
-  title: 'Pesanan E-Voucher',
-  noun: 'Pesanan',
+  title: 'طلبات الكروت الإلكترونية',
+  noun: 'الطلب',
   icon: Icons.shopping_bag_rounded,
   tone: Tone.violet,
   fetch: (_) => _api.get('/api/admin/evoucher/orders'),
   listKey: 'orders',
-  filters: const [('all', 'الكل'), ('PENDING', 'قيد الانتظار'), ('PAID', 'Dibayar'), ('CANCELLED', 'إلغاء'), ('EXPIRED', 'Kedaluwarsa')],
+  filters: const [('all', 'الكل'), ('PENDING', 'قيد الانتظار'), ('PAID', 'مدفوع'), ('CANCELLED', 'إلغاء'), ('EXPIRED', 'منتهي الصلاحية')],
   filterOf: (o) => str(o, 'status'),
   initialFilter: 'all',
   titleOf: (o) => str(o, 'customerName') ?? str(o, 'orderNumber') ?? '-',
@@ -828,16 +828,16 @@ CrudConfig evoucherOrdersConfig() => CrudConfig(
   sectionsOf: (context, o) => [
     DetailSection(
       rows: [
-        InfoRow('No. pesanan', str(o, 'orderNumber'), copyable: true),
+        InfoRow('رقم الطلب', str(o, 'orderNumber'), copyable: true),
         InfoRow('المشترك', str(o, 'customerName')),
         InfoRow('الهاتف', str(o, 'customerPhone'), copyable: true),
-        InfoRow('Email', str(o, 'customerEmail')),
+        InfoRow('البريد الإلكتروني', str(o, 'customerEmail')),
         InfoRow('الباقة', str(mapOf(o, 'profile'), 'name')),
-        InfoRow('المبلغ', str(o, 'quantity')),
-        InfoRow('Total', formatCurrency(numOf(o, 'totalAmount'))),
-        InfoRow('Metode', str(o, 'paymentMethod') ?? str(o, 'paymentGateway')),
-        InfoRow('Dibayar', formatDateTimeOrNull(dateOf(o, 'paidAt'))),
-        InfoRow('Voucher', (o['vouchers'] as List?)?.whereType<Map>().map((v) => v['code']).join(', '), copyable: true),
+        InfoRow('العدد', str(o, 'quantity')),
+        InfoRow('الإجمالي', formatCurrency(numOf(o, 'totalAmount'))),
+        InfoRow('طريقة الدفع', str(o, 'paymentMethod') ?? str(o, 'paymentGateway')),
+        InfoRow('مدفوع', formatDateTimeOrNull(dateOf(o, 'paidAt'))),
+        InfoRow('الكرت', (o['vouchers'] as List?)?.whereType<Map>().map((v) => v['code']).join(', '), copyable: true),
       ],
     ),
   ],
@@ -846,14 +846,14 @@ CrudConfig evoucherOrdersConfig() => CrudConfig(
       'إعادة إرسال كرت',
       Icons.send_rounded,
       (o) => '/api/admin/evoucher/orders/${o['id']}/resend',
-      confirm: 'Kode كرت dikirim ulang ke مشترك.',
+      confirm: 'سيُعاد إرسال الكرت إلى المشترك.',
       visible: (o) => o['status'] == 'PAID',
     ),
     CommonActions.confirmPost(
-      'Batalkan pesanan',
+      'إلغاء الطلب',
       Icons.cancel_rounded,
       (o) => '/api/admin/evoucher/orders/${o['id']}/cancel',
-      confirm: 'Pesanan dibatalkan.',
+      confirm: 'سيتم إلغاء الطلب.',
       kind: ActionKind.danger,
       visible: (o) => o['status'] == 'PENDING',
     ),
@@ -863,13 +863,13 @@ CrudConfig evoucherOrdersConfig() => CrudConfig(
       final ids = [for (final o in (s['items'] as List).cast<Json>()) o['id']];
       final ok = await confirmAction(
         ctx,
-        title: 'حذف ${ids.length} Pesanan?',
-        message: 'Riwayat pesanan dihapus permanen.',
+        title: 'حذف ${ids.length} طلب؟',
+        message: 'سيُحذف سجل الطلبات المحددة نهائيًا.',
         confirmLabel: 'حذف',
         destructive: true,
       );
       if (!ok || !ctx.mounted) return false;
-      return runAction(ctx, () => _api.post('/api/admin/evoucher/orders/bulk-delete', data: {'orderIds': ids}), success: 'Pesanan dihapus.');
+      return runAction(ctx, () => _api.post('/api/admin/evoucher/orders/bulk-delete', data: {'orderIds': ids}), success: 'تم حذف الطلبات.');
     }, kind: ActionKind.danger),
   ],
 );
