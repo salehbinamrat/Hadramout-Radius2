@@ -22,7 +22,7 @@ export default function RadTestPage() {
     const [password, setPassword] = useState('');
     const [nasIP, setNasIP] = useState('127.0.0.1');
     const [nasPort, setNasPort] = useState('1812');
-    const [secret, setSecret] = useState('testing123');
+    const [secret, setSecret] = useState('');
     const [result, setResult] = useState<RadTestResult | null>(null);
     const [showRaw, setShowRaw] = useState(false);
 
@@ -33,8 +33,8 @@ export default function RadTestPage() {
     const testing = radtestMutation.isPending;
 
     const handleTest = async () => {
-        if (!username || !password) {
-            addToast({ type: 'warning', title: t('radius.requiredFields'), description: 'Please enter username and password' });
+        if (!username.trim() || !password || !secret.trim() || !nasIP.trim() || !/^\d+$/.test(nasPort) || Number(nasPort) < 1 || Number(nasPort) > 65535) {
+            addToast({ type: 'warning', title: t('radius.requiredFields'), description: 'أدخل بيانات المصادقة وعنوان الخادم والمنفذ والمفتاح المشترك' });
             return;
         }
 
@@ -51,7 +51,7 @@ export default function RadTestPage() {
 
             setResult(data.result);
         } catch (error: unknown) {
-            addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'Failed to run radtest' });
+            addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'تعذر تشغيل الاختبار' });
         }
     };
 
@@ -97,7 +97,7 @@ export default function RadTestPage() {
                                 type="text"
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
-                                placeholder="Enter PPPoE username"
+                                placeholder="اسم المستخدم أو الكرت ذي كلمة المرور"
                                 className="w-full px-4 py-2.5 bg-card border border-border rounded-[10px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary hover:border-primary/40"
                             />
                         </div>
@@ -112,17 +112,17 @@ export default function RadTestPage() {
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Enter password"
+                                placeholder="كلمة المرور"
                                 className="w-full px-4 py-2.5 bg-card border border-border rounded-[10px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary hover:border-primary/40"
                             />
                         </div>
 
-                        {/* NAS IP */}
+                        {/* RADIUS destination (not NAS identity) */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-foreground mb-1.5">
                                     <Server className="w-4 h-4 inline mr-1" />
-                                    {t('radius.nasIp')}
+                                    عنوان خادم RADIUS
                                 </label>
                                 <input
                                     type="text"
@@ -134,7 +134,7 @@ export default function RadTestPage() {
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-foreground mb-1.5">
-                                    {t('radius.port')}
+                                    منفذ المصادقة UDP
                                 </label>
                                 <input
                                     type="text"
@@ -156,11 +156,11 @@ export default function RadTestPage() {
                                 type="password"
                                 value={secret}
                                 onChange={(e) => setSecret(e.target.value)}
-                                placeholder="NAS shared secret"
+                                placeholder="المفتاح المشترك للعميل الذي يجري الاختبار"
                                 className="w-full px-4 py-2.5 bg-card border border-border rounded-[10px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary hover:border-primary/40"
                             />
                             <p className="text-xs text-muted-foreground mt-1">
-                                {t('radius.secretHint')}
+                                أدخل مفتاح عميل RADIUS المصرح له من الخادم. هذا الاختبار لا يحاكي هوية الراوتر تلقائيًا.
                             </p>
                         </div>
 
@@ -216,11 +216,11 @@ export default function RadTestPage() {
                             <div className="flex flex-col items-center justify-center h-full text-center py-12">
                                 <Shield className="w-12 h-12 text-muted-foreground/50 mb-3" />
                                 <p className="text-sm text-muted-foreground">
-                                    Run a test to see results here
+                                    شغّل اختبارًا لعرض النتيجة
                                 </p>
                             </div>
                         ) : showRaw ? (
-                            <pre className="text-xs font-mono text-foreground bg-muted/50 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap">
+                            <pre dir="ltr" className="text-xs font-mono text-foreground bg-muted/50 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap">
                                 {result.rawOutput}
                             </pre>
                         ) : (
@@ -235,10 +235,10 @@ export default function RadTestPage() {
                                     )}
                                     <div>
                                         <p className={`font-bold ${result.success ? 'text-green-600' : 'text-red-600'}`}>
-                                            {result.responseType}
+                                            {({ 'Access-Accept': 'تم قبول المصادقة', 'Access-Reject': 'رفض المصادقة', 'Access-Challenge': 'المصادقة غير مكتملة', Timeout: 'انتهت مهلة الرد', Unknown: 'لم يتأكد رد الخادم' } as Record<string, string>)[result.responseType] || 'رد غير معروف'}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
-                                            Response code: {result.responseCode}
+                                            رمز النتيجة: {result.responseCode}
                                         </p>
                                     </div>
                                 </div>
@@ -246,7 +246,7 @@ export default function RadTestPage() {
                                 {/* Duration */}
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Clock className="w-4 h-4" />
-                                    Response time: {result.duration}ms
+                                    زمن الاستجابة: {result.duration} مللي ثانية
                                 </div>
 
                                 {/* Attributes */}
@@ -277,8 +277,8 @@ export default function RadTestPage() {
                     <Terminal className="w-4 h-4 text-primary" />
                     {t('radius.manualCommand')}
                 </h3>
-                <code className="block text-xs font-mono bg-muted/50 p-3 rounded-lg text-muted-foreground overflow-x-auto">
-                    radtest {username || '<username>'} {password ? '****' : '<password>'} {nasIP}:{nasPort} 0 {secret || '<secret>'}
+                <code dir="ltr" className="block text-xs font-mono bg-muted/50 p-3 rounded-lg text-muted-foreground overflow-x-auto">
+                    radtest {'[-6] <username> <password> <server>:<port> 0 <secret>'}
                 </code>
             </div>
         </div>
