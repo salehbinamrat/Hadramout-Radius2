@@ -3,6 +3,7 @@ import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nanoid } from "nanoid";
 import { nowWIB } from "@/lib/timezone";
+import { voucherCalendarDeadlineMs } from "@/lib/voucher-calendar-validity";
 
 /**
  * RADIUS Post-Auth Hook
@@ -67,27 +68,13 @@ export async function POST(request: NextRequest) {
 
     // First login: set firstLoginAt and calculate expiresAt
     if (!voucher.firstLoginAt) {
-      const { validityValue, validityUnit } = voucher.profile;
-
-      let intervalMs = 0;
-      switch (validityUnit) {
-        case "MINUTES":
-          intervalMs = validityValue * 60 * 1000;
-          break;
-        case "HOURS":
-          intervalMs = validityValue * 60 * 60 * 1000;
-          break;
-        case "DAYS":
-          intervalMs = validityValue * 24 * 60 * 60 * 1000;
-          break;
-        case "MONTHS":
-          // Approximate 30 days per month
-          intervalMs = validityValue * 30 * 24 * 60 * 60 * 1000;
-          break;
-      }
-
-      // Calculate expiresAt in WIB-as-UTC format
-      const expiresAt = new Date(now.getTime() + intervalMs);
+      const expiresAt = new Date(voucherCalendarDeadlineMs(
+        now.getTime(),
+        null,
+        voucher.expiresAt?.getTime() ?? null,
+        voucher.profile.validityValue,
+        voucher.profile.validityUnit,
+      ));
 
       // Update using Prisma - store as server local time (WIB)
       const _updated = await prisma.hotspotVoucher.update({

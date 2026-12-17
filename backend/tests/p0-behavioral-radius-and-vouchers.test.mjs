@@ -11,6 +11,7 @@ function loadPureTsModule(relPath) {
   const src = fs.readFileSync(fullPath, 'utf8');
 
   const js = src
+    .replace(/\)\s*:\s*ParsedProfileUsageDuration\s*\|\s*null\s*\{/g, ') {')
     .replace(/^import\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace(/^import\s+type\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace(/export\s+type\s+\w+\s*=[\s\S]*?;\n/g, '')
@@ -21,7 +22,7 @@ function loadPureTsModule(relPath) {
     .replace(/\(\s*(\w+)\s*:\s*\{[\s\S]*?\}\s*\)/g, '($1)')
     .replace(/(\w+)\?\s*:\s*\{[^}]*\}/g, '$1')
     .replace(/\)\s*:\s*(?:void|boolean|number|string|bigint|Set<string>|Record<string,\s*string>|LocalRouterGuardDecision|MikrotikByteLimitAttrs|VoucherAuthorizationDecision|VoucherLoginMode|AccountAuthOwnership|NormalizedVoucherCreationMode\s*\|\s*null|ResolvedVoucherCredentials|string\s*\|\s*null|number\s*\|\s*null|\{[\s\S]*?\})\s*\{/g, ') {')
-    .replace(/(\w+)\??\s*:\s*(?:bigint\s*\|\s*number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|bigint\s*\|\s*number\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|string\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*null\s*\|\s*undefined|string\s*\|\s*undefined|string\s*\|\s*null|RouterAuthModeLike\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null|Headers\s*\|\s*Record<string,\s*string\s*\|\s*undefined>|'IEC'\s*\|\s*'SI'|Record<string,\s*string>|LocalMikrotikTarget|AccountingPacketSample\[\]|VoucherQuotaInput|VoucherLoginMode|PortalKind|CookieHeaderSource|HeaderLike|number\[\]|bigint|number|string|boolean|unknown)/g, '$1')
+    .replace(/(\w+)\??\s*:\s*(?:bigint\s*\|\s*number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|bigint\s*\|\s*number\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*string\s*\|\s*null\s*\|\s*undefined|string\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*null\s*\|\s*undefined|number\s*\|\s*null|string\s*\|\s*undefined|string\s*\|\s*null|RouterAuthModeLike\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null\s*\|\s*undefined|AccountOwnershipContext\s*\|\s*null|Headers\s*\|\s*Record<string,\s*string\s*\|\s*undefined>|'IEC'\s*\|\s*'SI'|Record<string,\s*string>|LocalMikrotikTarget|AccountingPacketSample\[\]|VoucherQuotaInput|VoucherLoginMode|PortalKind|CookieHeaderSource|HeaderLike|number\[\]|bigint|number|string|boolean|unknown)/g, '$1')
     .replace(/export\s+const\s+(\w+)(?:\s*:\s*[^=]+)?\s*=/g, 'var $1 = exports.$1 =')
     .replace(/export\s+function\s+(\w+)/g, 'var $1 = exports.$1 = function $1')
     .replace(/export\s+class\s+(\w+)/g, 'var $1 = exports.$1 = class $1');
@@ -247,4 +248,64 @@ test('P0.7-PortalCookie: extractPortalToken("customer", headers) extracts HttpOn
 
   const emptyHeaders = new Headers();
   assert.equal(portalCookie.extractPortalToken('customer', emptyHeaders), null);
+});
+
+test('P0: persisted zero remains unlimited without weakening finite duration policy', () => {
+  assert.equal(radiusQuota.storedUsageDurationToSeconds(0, 'HOURS'), null);
+  assert.equal(radiusQuota.storedUsageDurationToSeconds(null, 'HOURS'), null);
+  assert.equal(radiusQuota.storedUsageDurationToSeconds(15, 'MINUTES'), 900);
+  assert.throws(() => radiusQuota.durationToSeconds(0, 'HOURS'), /Invalid finite/);
+  assert.throws(() => radiusQuota.storedUsageDurationToSeconds(-1, 'HOURS'), /Invalid finite/);
+  assert.throws(() => radiusQuota.storedUsageDurationToSeconds(5, 'UNKNOWN'), /Unknown/);
+});
+
+test('P0: profile input stores canonical unlimited and rejects ambiguous or out-of-range periods', () => {
+  for (const input of [undefined, null, '', 0, '000']) {
+    assert.equal(radiusQuota.parseProfileUsageDuration(input, 'HOURS')?.duration, null);
+  }
+  const valid = radiusQuota.parseProfileUsageDuration(' 15 ', 'MINUTES');
+  assert.equal(valid?.duration, 15);
+  assert.equal(valid?.unit, 'MINUTES');
+  for (const input of [false, true, -1, '-1', 1.5, '1.5', '2e3', '15days', 2147483648]) {
+    assert.equal(radiusQuota.parseProfileUsageDuration(input, 'HOURS'), null);
+  }
+  assert.equal(radiusQuota.parseProfileUsageDuration(1, 'MONTHS'), null);
+});
+
+const calendarValidity = loadPureTsModule('backend/src/lib/voucher-calendar-validity.ts');
+
+test('P0 calendar: first 24-hour validity bounds a 30-day usage allowance before first login', () => {
+  const now = new Date('2026-12-15T03:30:00Z');
+  const expiry = new Date(calendarValidity.voucherCalendarDeadlineMs(now.getTime(), null, null, 24, 'HOURS'));
+  const base = {code: 'TEST-CALENDAR', status: 'WAITING', now, expiresAt: expiry, sessions: []};
+  const decision = radiusQuota.evaluateVoucherAuthorization({...base, usageDurationSeconds: 30 * 86400});
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.effectiveSessionTimeoutSeconds, 86400);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, usageDurationSeconds: 1800}).effectiveSessionTimeoutSeconds, 1800);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, usageDurationSeconds: null}).effectiveSessionTimeoutSeconds, 86400);
+});
+
+test('P0 calendar: reconnect keeps original expiration; preassigned earlier deadline is never extended', () => {
+  const first = Date.parse('2026-12-15T03:30:00Z');
+  const expiry = first + 86400000;
+  const reconnect = first + 3600000;
+  assert.equal(calendarValidity.voucherCalendarDeadlineMs(reconnect, first, expiry, 30, 'DAYS'), expiry);
+  assert.equal(calendarValidity.voucherCalendarDeadlineMs(reconnect, first, null, 1, 'DAYS'), expiry);
+  assert.equal(calendarValidity.voucherCalendarDeadlineMs(first, null, first + 60000, 1, 'DAYS'), first + 60000);
+  const base = {code: 'TEST-CALENDAR', status: 'ACTIVE', expiresAt: new Date(expiry), sessions: []};
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, now: new Date(reconnect)}).effectiveSessionTimeoutSeconds, 82800);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, now: new Date(expiry)}).allowed, false);
+});
+
+test('P0 calendar: invalid finite validity never becomes unlimited; standard units match persisted calculation', () => {
+  const now = Date.parse('2026-12-15T03:30:00Z');
+  for (const value of [0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER]) {
+    assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, null, null, value, 'HOURS'));
+  }
+  assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, null, null, 1, 'UNKNOWN'));
+  assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, NaN, null, 1, 'DAYS'));
+  assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, null, NaN, 1, 'DAYS'));
+  for (const [unit, seconds] of [['MINUTES',60],['HOURS',3600],['DAYS',86400],['MONTHS',2592000]]) {
+    assert.equal(calendarValidity.voucherCalendarDeadlineMs(now, null, null, 1, unit), now + seconds * 1000);
+  }
 });

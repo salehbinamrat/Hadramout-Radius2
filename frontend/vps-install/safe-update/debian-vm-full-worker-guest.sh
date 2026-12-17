@@ -47,9 +47,38 @@ as_app git -C "$app" diff --quiet "$baseline" "$target" -- backend/prisma fronte
 as_app git -C "$app" remote set-url origin https://github.com/salehbinamrat/Hadramout-Radius2.git
 as_app git -C "$app" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
 as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
+# Keep the production diagnostic fail-closed. A slow disposable VM may need
+# one brief settling interval after restoring the app; retry only an HTTP-only HOLD.
+lab_proxy_diagnostics() {
+  local path code rc
+  for path in /admin/login /api/health; do
+    rc=0
+    code=$(curl --noproxy '*' --silent --max-time 3 --output /dev/null \
+      --write-out '%{http_code}' "http://127.0.0.1$path" 2>/dev/null) || rc=$?
+    [[ "$code" =~ ^[0-9]{3}$ ]] || code=000
+    printf 'LAB_PROXY endpoint=%s http=%s curl_exit=%s\n' "$path" "$code" "$rc" >&2
+  done
+}
+lab_host_ready() {
+  local report holds
+  if report=$(bash "$tool/host-readiness.sh"); then
+    printf '%s\n' "$report"
+    return 0
+  fi
+  printf '%s\n' "$report"
+  holds=$(sed -n '/^[A-Za-z0-9_]*=HOLD$/{ /^RESULT=HOLD$/!p; }' <<<"$report")
+  [[ "$holds" == 'HTTP_PROXY=HOLD' ]] &&
+    grep -qx 'RESULT=HOLD' <<<"$report" || return 1
+  lab_proxy_diagnostics
+  echo 'CHECK: retrying the unchanged host diagnostic once after a 5-second VM settling interval.' >&2
+  sleep 5
+  if bash "$tool/host-readiness.sh"; then return 0; fi
+  lab_proxy_diagnostics
+  return 1
+}
 # Run the actual diagnostic from the root-private transferred source before bootstrap.
 echo "CHECK: read-only host readiness for $baseline"
-if ! bash "$tool/host-readiness.sh";then
+if ! lab_host_ready;then
   echo "Host readiness blocked bootstrap; no update requested." >&2
   bash "$tool/lab-build-diagnostics.sh" report >&2 || true
   exit 1

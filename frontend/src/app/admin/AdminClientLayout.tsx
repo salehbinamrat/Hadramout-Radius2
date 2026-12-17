@@ -37,6 +37,7 @@ interface MenuItem {
   children?: { titleKey: string; href: string; badge?: string; requiredPermission?: string }[];
   badge?: string;
   requiredPermission?: string;
+  hiddenFromNavigation?: boolean;
 }
 
 interface MenuGroup {
@@ -252,6 +253,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       {
         titleKey: 'nav.tickets',
+        hiddenFromNavigation: true,
         icon: <MessageSquare className="w-4 h-4" />,
         requiredPermission: 'customers.view',
         children: [
@@ -1101,7 +1103,7 @@ function AdminLayoutContent({
               <CategoryItem
                 key={group.titleKey}
                 titleKey={group.titleKey}
-                items={group.items}
+                items={group.items.filter(item => !item.hiddenFromNavigation)}
                 pendingCount={pendingRegistrations}
                 manualPaymentsCount={pendingManualPayments}
                 unreadNotifications={unreadNotifications}

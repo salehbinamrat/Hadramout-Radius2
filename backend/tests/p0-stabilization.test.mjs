@@ -253,3 +253,39 @@ test('external task ownership prevents reset during processing and stale complet
   assert.equal(await service.manualRetryTask(row.id),true);
   assert.equal(row.status,'PENDING');
 });
+
+
+test('archive rows reject inconsistent, missing, negative or unsafe persisted counters', async () => {
+  const service = load('backend/src/server/services/radius/radacct-retention.ts', { '@/server/db/client': { prisma: {} } });
+  const valid = {archived_input_bytes:'9007199254740993',archived_output_bytes:2n,archived_total_bytes:'9007199254740995',archived_session_time:60};
+  const read = rows => service.getArchivedUsageForUser('voucher', { $queryRawUnsafe: async () => rows });
+  assert.equal((await read([valid])).archivedTotalBytes,9007199254740995n);
+  for (const patch of [
+    {archived_input_bytes:null}, {archived_input_bytes:-1n},
+    {archived_total_bytes:9007199254740996}, {archived_total_bytes:'bad'},
+    {archived_total_bytes:0n}, {archived_session_time:-1},
+    {archived_session_time:'1.5'}, {archived_session_time:'9007199254740993'},
+  ]) await assert.rejects(read([{...valid,...patch}]));
+  await assert.rejects(read(null));
+  await assert.rejects(read([valid,valid]));
+  assert.equal((await read([])).archivedTotalBytes,0n);
+});
+
+test('snapshot rejects ambiguous live session identity and corrupt counters; retains nullable start counters', async () => {
+  let rows = [];
+  let archive = [];
+  const tx = {radacct:{findMany:async()=>rows},$queryRawUnsafe:async()=>archive};
+  const service = load('backend/src/server/services/radius/radacct-retention.ts', {'@/server/db/client':{prisma:{$transaction:async(fn)=>fn(tx)}}});
+  const read = () => service.readVoucherUsageSnapshot('voucher');
+  const valid = {acctuniqueid:'session-a',acctsessionid:'nas-local-1',acctinputoctets:null,acctoutputoctets:0n,acctsessiontime:null};
+  rows = [valid,{...valid,acctuniqueid:'session-b'}];
+  assert.equal((await read()).radacctRows.length,2);
+  for(const patch of [{acctuniqueid:''},{acctuniqueid:' session-a '},{acctinputoctets:-1n},{acctoutputoctets:1.5},{acctsessiontime:-1}]) {
+    rows=[{...valid,...patch}]; await assert.rejects(read());
+  }
+  rows=[valid,valid]; await assert.rejects(read());
+  rows=[{...valid,acctsessiontime:1}];
+  archive=[{archived_input_bytes:0n,archived_output_bytes:0n,archived_total_bytes:0n,archived_session_time:Number.MAX_SAFE_INTEGER}];
+  await assert.rejects(read(),/Unsafe combined accounting duration/);
+  assert.equal((await service.pruneClosedRadacctHistory({dryRun:false})).deletedCount,0);
+});
