@@ -17,5 +17,10 @@ void main() {
     expect(() => validateHadramoutConnection({...result,'apiVersion':2},'agent'), throwsA(isA<HadramoutConnectionException>()));
     expect(() => validateHadramoutConnection({...result,'apiVersion':1.0},'agent'), throwsA(isA<HadramoutConnectionException>()));
     expect(() => validateHadramoutConnection(result,'customer'), throwsA(isA<HadramoutConnectionException>()));
+    for (final role in ['admin', 'agent', 'collector', 'customer', 'technician']) {
+      expect(validateHadramoutConnection({...result, 'role': role}, role).loginConfigured, isFalse);
+    }
+    expect(() => validateHadramoutConnection({...result, 'role': 'unknown'}, 'unknown'), throwsA(isA<HadramoutConnectionException>()));
+    expect(() => validateHadramoutConnection('<html>not JSON</html>', 'agent'), throwsA(isA<HadramoutConnectionException>()));
   });
 }

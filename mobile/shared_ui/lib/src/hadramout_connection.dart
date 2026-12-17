@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ bool hadramoutTransportAllowed(Uri uri) => uri.scheme == 'https' || (!kReleaseMo
 
 const hadramoutMobileApiVersion = 1;
 const hadramoutMobileProduct = 'hadramout-radius';
+const _mobileRoles = {'admin', 'agent', 'collector', 'customer', 'technician'};
 
 String? parseHadramoutPairing(String raw) {
   var text = raw.trim();
@@ -42,7 +44,7 @@ class HadramoutConnectionInfo {
 }
 
 HadramoutConnectionInfo validateHadramoutConnection(Object? data, String role) {
-  if (data is! Map || data['success'] != true || data['product'] != hadramoutMobileProduct ||
+  if (!_mobileRoles.contains(role) || data is! Map || data['success'] != true || data['product'] != hadramoutMobileProduct ||
       data['role'] != role || data['databaseReady'] != true || data['loginConfigured'] is! bool) {
     throw const HadramoutConnectionException('تعذر التحقق من هوية الخادم أو جاهزية قاعدة البيانات.');
   }
@@ -54,6 +56,9 @@ HadramoutConnectionInfo validateHadramoutConnection(Object? data, String role) {
 }
 
 Future<HadramoutConnectionInfo> probeHadramoutConnection(String origin, String role) async {
+  if (!_mobileRoles.contains(role)) {
+    throw const HadramoutConnectionException('نوع التطبيق غير متوافق مع خدمة الربط.');
+  }
   final normalized = parseHadramoutPairing(origin);
   if (normalized == null) throw const HadramoutConnectionException('أدخل عنوان HTTPS موثوقًا.');
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
@@ -69,6 +74,9 @@ Future<HadramoutConnectionInfo> probeHadramoutConnection(String origin, String r
       throw const HadramoutConnectionException('خدمة الخادم غير جاهزة حاليًا. تواصل مع المسؤول.');
     }
     if (response.statusCode != 200) throw const HadramoutConnectionException('خدمة الربط غير متاحة أو غير متوافقة.');
+    if (response.headers.contentType?.mimeType != 'application/json') {
+      throw const HadramoutConnectionException('أعاد الخادم محتوى غير متوافق مع خدمة الربط. تحقق من العنوان.');
+    }
     final bytes = <int>[];
     await for (final chunk in response) {
       if (bytes.length + chunk.length > 65536) throw const HadramoutConnectionException('استجابة الخادم غير صالحة.');
@@ -84,12 +92,16 @@ Future<HadramoutConnectionInfo> probeHadramoutConnection(String origin, String r
       final info = validateHadramoutConnection(await getJson(uri), role);
       if (role == 'admin') {
         final csrf = await getJson(Uri.parse('$normalized/api/auth/csrf'));
-        if (csrf['csrfToken'] is! String || (csrf['csrfToken'] as String).isEmpty) {
+        if (csrf['csrfToken'] is! String || (csrf['csrfToken'] as String).trim().isEmpty) {
           throw const HadramoutConnectionException('خدمة تسجيل دخول الإدارة غير متاحة.');
         }
       }
       return info;
     })().timeout(const Duration(seconds: 20));
+  } on TimeoutException {
+    throw const HadramoutConnectionException('انتهت مهلة الاتصال بالخادم. تحقق من الشبكة أو VPN ثم حاول مجددًا.');
+  } on FormatException {
+    throw const HadramoutConnectionException('استجابة الخادم غير صالحة. تحقق من عنوان الخدمة وتوافق إصدارها.');
   } on HandshakeException {
     throw const HadramoutConnectionException('شهادة HTTPS غير موثوقة. راجع مسؤول الخادم.');
   } on HadramoutConnectionException { rethrow; }
