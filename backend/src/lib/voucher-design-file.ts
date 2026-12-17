@@ -26,6 +26,16 @@ export function decodeDesignImage(v:unknown):{type:DesignImage['type'];bytes:Uin
  if(type==='image/webp'&&(!prefix([82,73,70,70])||!prefix([87,69,66,80],8)))return bad();
  return {type,bytes};
 }
+/** Export the exact background displayed/saved by the editor. Never fetch a legacy URL or silently omit it. */
+export function designImageFromDataUrl(value: string | null): DesignImage | null {
+ if (value === null) return null;
+ if (value.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 32) return bad();
+ const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+ if (!match) return bad();
+ const image = {type: match[1] as DesignImage['type'], base64: match[2]};
+ decodeDesignImage(image);
+ return image;
+}
 export function parseCardDesign(v:unknown):CardDesign{
  if(!record(v)||!exact(v,['version','name','size','mode','fit','items','background'])||v.version!==1||typeof v.name!=='string'||!v.name.trim()||v.name.length>80||/[\u0000-\u001f\u007f]/.test(v.name))return bad();
  if(!record(v.size)||!exact(v.size,['width','height'])||!number(v.size.width,20,210)||!number(v.size.height,10,297))return bad();
