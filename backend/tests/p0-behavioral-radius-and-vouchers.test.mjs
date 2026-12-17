@@ -271,3 +271,41 @@ test('P0: profile input stores canonical unlimited and rejects ambiguous or out-
   }
   assert.equal(radiusQuota.parseProfileUsageDuration(1, 'MONTHS'), null);
 });
+
+const calendarValidity = loadPureTsModule('backend/src/lib/voucher-calendar-validity.ts');
+
+test('P0 calendar: first 24-hour validity bounds a 30-day usage allowance before first login', () => {
+  const now = new Date('2026-12-15T03:30:00Z');
+  const expiry = new Date(calendarValidity.voucherCalendarDeadlineMs(now.getTime(), null, null, 24, 'HOURS'));
+  const base = {code: 'TEST-CALENDAR', status: 'WAITING', now, expiresAt: expiry, sessions: []};
+  const decision = radiusQuota.evaluateVoucherAuthorization({...base, usageDurationSeconds: 30 * 86400});
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.effectiveSessionTimeoutSeconds, 86400);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, usageDurationSeconds: 1800}).effectiveSessionTimeoutSeconds, 1800);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, usageDurationSeconds: null}).effectiveSessionTimeoutSeconds, 86400);
+});
+
+test('P0 calendar: reconnect keeps original expiration; preassigned earlier deadline is never extended', () => {
+  const first = Date.parse('2026-12-15T03:30:00Z');
+  const expiry = first + 86400000;
+  const reconnect = first + 3600000;
+  assert.equal(calendarValidity.voucherCalendarDeadlineMs(reconnect, first, expiry, 30, 'DAYS'), expiry);
+  assert.equal(calendarValidity.voucherCalendarDeadlineMs(reconnect, first, null, 1, 'DAYS'), expiry);
+  assert.equal(calendarValidity.voucherCalendarDeadlineMs(first, null, first + 60000, 1, 'DAYS'), first + 60000);
+  const base = {code: 'TEST-CALENDAR', status: 'ACTIVE', expiresAt: new Date(expiry), sessions: []};
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, now: new Date(reconnect)}).effectiveSessionTimeoutSeconds, 82800);
+  assert.equal(radiusQuota.evaluateVoucherAuthorization({...base, now: new Date(expiry)}).allowed, false);
+});
+
+test('P0 calendar: invalid finite validity never becomes unlimited; standard units match persisted calculation', () => {
+  const now = Date.parse('2026-12-15T03:30:00Z');
+  for (const value of [0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER]) {
+    assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, null, null, value, 'HOURS'));
+  }
+  assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, null, null, 1, 'UNKNOWN'));
+  assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, NaN, null, 1, 'DAYS'));
+  assert.throws(() => calendarValidity.voucherCalendarDeadlineMs(now, null, NaN, 1, 'DAYS'));
+  for (const [unit, seconds] of [['MINUTES',60],['HOURS',3600],['DAYS',86400],['MONTHS',2592000]]) {
+    assert.equal(calendarValidity.voucherCalendarDeadlineMs(now, null, null, 1, unit), now + seconds * 1000);
+  }
+});
