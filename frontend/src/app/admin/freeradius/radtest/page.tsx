@@ -278,7 +278,7 @@ export default function RadTestPage() {
                     {t('radius.manualCommand')}
                 </h3>
                 <code dir="ltr" className="block text-xs font-mono bg-muted/50 p-3 rounded-lg text-muted-foreground overflow-x-auto">
-                    radtest {'<username> <password> <server>:<port> 0 <secret>'}
+                    radtest {'[-6] <username> <password> <server>:<port> 0 <secret>'}
                 </code>
             </div>
         </div>

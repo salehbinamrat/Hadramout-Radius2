@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nowWIB } from "@/lib/timezone";
+import { voucherCalendarDeadlineMs } from "@/lib/voucher-calendar-validity";
 import {
-  durationToSeconds,
+  storedUsageDurationToSeconds,
   evaluateVoucherAuthorization,
   type AccountingPacketSample,
 } from "@/lib/radius-quota";
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
 
     const activeSessionCount = radacctRows.filter((row) => row.acctstoptime === null).length;
 
-    const usageDurationSeconds = durationToSeconds(
+    const usageDurationSeconds = storedUsageDurationToSeconds(
       voucher.profile.usageDuration,
       voucher.profile.usageDurationUnit,
     );
@@ -144,6 +145,16 @@ export async function POST(request: NextRequest) {
       ? [voucher.router.nasname, voucher.router.ipAddress].filter((ip): ip is string => Boolean(ip && ip.trim()))
       : null;
 
+    // Preview the deadline without activating a card before credentials succeed.
+    // This bounds the first Access-Accept even while expiresAt is still null.
+    const calendarDeadline = new Date(voucherCalendarDeadlineMs(
+      now.getTime(),
+      voucher.firstLoginAt?.getTime() ?? null,
+      voucher.expiresAt?.getTime() ?? null,
+      voucher.profile.validityValue,
+      voucher.profile.validityUnit,
+    ));
+
     const decision = evaluateVoucherAuthorization({
       code: voucher.code,
       password: voucher.password,
@@ -151,7 +162,7 @@ export async function POST(request: NextRequest) {
       status: voucher.status,
       now,
       firstLoginAt: voucher.firstLoginAt,
-      expiresAt: voucher.expiresAt,
+      expiresAt: calendarDeadline,
       usageQuotaBytes: voucher.profile.usageQuota,
       isLimitedQuotaProfile: voucher.profile.usageQuota !== null && voucher.profile.usageQuota !== undefined,
       usageDurationSeconds,
@@ -207,7 +218,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (decision.effectiveSessionTimeoutSeconds !== null && decision.effectiveSessionTimeoutSeconds > 0) {
-      response["reply:Session-Timeout"] = decision.effectiveSessionTimeoutSeconds.toString();
+      response["reply:Session-Timeout"] = Math.min(decision.effectiveSessionTimeoutSeconds, 4294967295).toString();
     }
 
     if (decision.mikrotikByteLimits) {

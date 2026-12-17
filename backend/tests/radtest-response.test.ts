@@ -32,7 +32,7 @@ test('missing, ambiguous, failed accept, timeout, and challenge never report suc
 test('radtest distinguishes destination port from NAS-Port, including IPv6', () => {
   assert.deepEqual(buildRadtestArgs('card', 'pass', '127.0.0.1', 18120, 'dummy-secret'), ['card','pass','127.0.0.1:18120','0','dummy-secret']);
   assert.equal(buildRadtestArgs('card','pass','radius.example',1812,'dummy-secret')[2], 'radius.example:1812');
-  assert.equal(buildRadtestArgs('card','pass','::1',1812,'dummy-secret')[2], '[::1]:1812');
+  assert.deepEqual(buildRadtestArgs('card','pass','::1',18121,'dummy-secret'), ['-6','card','pass','[::1]:18121','0','dummy-secret']);
 });
 test('radtest requires explicit credentials and validates destination', () => {
   for (const port of [0,65536,1.5,NaN]) assert.throws(() => buildRadtestArgs('card','pass','127.0.0.1',port,'dummy-secret'));

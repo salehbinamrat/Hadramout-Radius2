@@ -16,5 +16,6 @@ export function buildRadtestArgs(username: string, password: string, host: strin
     throw new Error('منفذ المصادقة غير صالح');
   }
   const destination = ipVersion === 6 ? '[' + cleanHost + ']:' + port : cleanHost + ':' + port;
-  return [username, password, destination, '0', secret];
+  // Stock radtest defaults to NAS-IP-Address; -6 also selects IPv6 in radclient.
+  return [...(ipVersion === 6 ? ['-6'] : []), username, password, destination, '0', secret];
 }
