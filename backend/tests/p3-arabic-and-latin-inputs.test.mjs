@@ -73,3 +73,37 @@ test('No broken hybrid "لم ada" strings remain in frontend, backend API, or mo
     assert.doesNotMatch(content, /لم ada/, `Hybrid "لم ada" still present in ${rel}`);
   }
 });
+
+test('Public PPPoE registration distinguishes unavailable catalog and empty catalog, and rejects nonpublic plans', () => {
+  const page = read('frontend/src/app/daftar/page.tsx');
+  const route = read('backend/src/app/api/registrations/route.ts');
+  const catalog = read('backend/src/app/api/public/profiles/route.ts');
+  assert.match(page, /!res\.ok \|\| data\.success !== true \|\| !Array\.isArray\(data\.profiles\)/);
+  assert.match(page, /تعذر تحميل باقات الاشتراك/);
+  assert.match(page, /لا توجد باقات PPPoE نشطة ومتاحة للتسجيل العام/);
+  assert.match(page, /onClick=\{loadProfiles\}/);
+  assert.match(page, /res\.ok && data\.success === true/);
+  assert.match(route, /where: \{ id: profileId, isActive: true, hiddenFromPublic: false \}/);
+  assert.match(catalog, /isActive: true,\s*hiddenFromPublic: false/);
+});
+
+test('Registration uses flexible bounded identity digits and Yemen timezone fallback without migrating data', () => {
+  const page = read('frontend/src/app/daftar/page.tsx');
+  const route = read('backend/src/app/api/registrations/route.ts');
+  const company = read('backend/src/app/api/public/company/route.ts');
+  assert.match(page, /sanitizeIntegerInput\(e\.target\.value\)\.slice\(0, 20\)/);
+  assert.match(page, /maxLength=\{20\}/);
+  assert.doesNotMatch(page, /Nomor KTP|16 digit|Pilih Paket|Lokasi GPS/);
+  assert.match(route, /رقم الهوية غير صالح/);
+  assert.match(company, /timezone: company\?\.timezone \|\| 'Asia\/Aden'/);
+  assert.doesNotMatch(company, /Asia\/Jakarta/);
+});
+
+test('Registration preserves optional legacy identity values and validates coordinate pairs without dropping zero', () => {
+  const route = read('backend/src/app/api/registrations/route.ts');
+  const page = read('frontend/src/app/daftar/page.tsx');
+  assert.match(route, /idCardNumber != null && idCardNumber !== ''/);
+  assert.match(route, /latitude: parsedLatitude,\s*longitude: parsedLongitude/);
+  assert.match(route, /Number\.isNaN\(parsedLatitude\)/);
+  assert.match(page, /formData\.latitude !== null && formData\.longitude !== null/);
+});
