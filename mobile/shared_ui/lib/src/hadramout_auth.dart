@@ -8,6 +8,9 @@ String? normalizeHadramoutServer(String raw) {
   if (text.isEmpty || text.length > 2048 ||
       RegExp(r'[\s\x00-\x1F\x7F\\]').hasMatch(text)) return null;
   final candidate = text.contains('://') ? text : 'https://$text';
+  // Check the raw authority too: URI normalization can erase empty userinfo.
+  final authority = candidate.substring(candidate.indexOf('://') + 3).split(RegExp(r'[/#?]')).first;
+  if (authority.contains('@')) return null;
   final uri = Uri.tryParse(candidate);
   if (uri == null || !['http', 'https'].contains(uri.scheme) ||
       uri.host.isEmpty || uri.authority.contains('@') || uri.hasQuery ||
