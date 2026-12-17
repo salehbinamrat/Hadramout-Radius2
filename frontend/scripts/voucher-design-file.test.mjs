@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCardDesign,decodeDesignImage,MAX_IMAGE_BYTES} from '../src/lib/voucher-design-file.ts';
+import {parseCardDesign,decodeDesignImage,designImageFromDataUrl,MAX_IMAGE_BYTES} from '../src/lib/voucher-design-file.ts';
 const item={id:'u-1',field:'username',x:3,y:3,width:20,height:6,fontPt:10,color:'#000000',bold:true,align:'center',text:'private-value'};
 const design={version:1,name:'قالب تجريبي',size:{width:60,height:35},mode:'username-only',fit:'contain',items:[item],background:null};
 test('roundtrip design geometry and strip non-custom sample values',()=>{
@@ -16,6 +16,9 @@ test('bounded canonical raster encoding and no external URL or SVG',()=>{
  const png={type:'image/png',base64:Buffer.from([137,80,78,71,13,10,26,10]).toString('base64')};
  assert.equal(decodeDesignImage(png).bytes.length,8);
  assert.deepEqual(parseCardDesign({...design,background:png}).background,png);
+ assert.deepEqual(designImageFromDataUrl(`data:${png.type};base64,${png.base64}`),png);
+ assert.equal(designImageFromDataUrl(null),null);
+ for(const invalid of ['https://example.test/image.png','data:image/svg+xml;base64,AAAA','data:image/png;base64,AAAA',''])assert.throws(()=>designImageFromDataUrl(invalid));
  for(const bad of [{...png,type:'image/svg+xml'},{...png,type:'image/jpeg'},{...png,base64:'https://x'},{...png,base64:'AAAA='},{...png,base64:'A'.repeat(Math.ceil(MAX_IMAGE_BYTES/3)*4+4)},{...png,url:'https://x'}])assert.throws(()=>decodeDesignImage(bad));
 });
 test('both parsers accept serial, QR and allowed optional font without accepting arbitrary CSS',async()=>{
