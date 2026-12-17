@@ -11,6 +11,8 @@ const suffix = randomBytes(6).toString('hex');
 const legacy = 'ci-legacy-zero-' + suffix;
 const finite = 'ci-finite-minute-' + suffix;
 const ids = [legacy, finite];
+const first = 'ci-first-calendar-' + suffix;
+const cleanupIds = [...ids, first];
 const host = 'http://127.0.0.1:3001';
 const loopback = '127.0.0.1';
 
@@ -50,7 +52,8 @@ try {
   }
   const full = await authorize(legacy);
   assert.equal(full['control:Cleartext-Password'], legacy);
-  assert.ok(!Object.hasOwn(full, 'reply:Session-Timeout'));
+  // Unlimited connected usage does not cancel the profile's three-day calendar validity.
+  assert.equal(full['reply:Session-Timeout'], String(3 * 86400));
   assert.ok(!Object.hasOwn(full, 'control:Auth-Type'));
   const lastSecond = await authorize(finite);
   assert.equal(lastSecond['control:Cleartext-Password'], finite);
@@ -67,15 +70,32 @@ try {
   assert.equal((await authorize(finite))['control:Auth-Type'], 'Reject');
   assert.equal(await prisma.radacct.count({ where: { username: { in: ids } } }), 2);
   assert.equal(await prisma.radacctUsageArchive.count({ where: { username: { in: ids } } }), 2);
-  console.log('PASS: real MariaDB and REST hooks: persisted zero stays unlimited; finite usage expires at the exact combined live/archive boundary.');
+  // Real authorize hook: a waiting card with 30 days of usage but 24 hours of
+  // calendar validity must receive only 24 hours, without premature activation.
+  await prisma.hotspotProfile.create({ data: {
+    id: first, name: first, costPrice: 0, sellingPrice: 0, speed: '',
+    validityUnit: 'HOURS', validityValue: 24,
+    usageDuration: 30, usageDurationUnit: 'DAYS',
+  } });
+  await prisma.hotspotVoucher.create({ data: {
+    id: first, code: first, profileId: first, status: 'WAITING', voucherType: 'same',
+  } });
+  const firstReply = await authorize(first);
+  assert.equal(firstReply['control:Cleartext-Password'], first);
+  assert.equal(firstReply['reply:Session-Timeout'], '86400');
+  assert.deepEqual(await prisma.hotspotVoucher.findUniqueOrThrow({
+    where: { id: first },
+    select: { status: true, firstLoginAt: true, expiresAt: true },
+  }), { status: 'WAITING', firstLoginAt: null, expiresAt: null });
+  console.log('PASS: real MariaDB and REST hooks: zero usage duration remains unlimited within calendar validity; finite usage expires at the exact combined live/archive boundary; first login is calendar-bounded without premature activation.');
 } finally {
   try {
     await prisma.$transaction([
-      prisma.radpostauth.deleteMany({ where: { username: { in: ids } } }),
-      prisma.radacct.deleteMany({ where: { username: { in: ids } } }),
-      prisma.radacctUsageArchive.deleteMany({ where: { username: { in: ids } } }),
-      prisma.hotspotVoucher.deleteMany({ where: { id: { in: ids } } }),
-      prisma.hotspotProfile.deleteMany({ where: { id: { in: ids } } }),
+      prisma.radpostauth.deleteMany({ where: { username: { in: cleanupIds } } }),
+      prisma.radacct.deleteMany({ where: { username: { in: cleanupIds } } }),
+      prisma.radacctUsageArchive.deleteMany({ where: { username: { in: cleanupIds } } }),
+      prisma.hotspotVoucher.deleteMany({ where: { id: { in: cleanupIds } } }),
+      prisma.hotspotProfile.deleteMany({ where: { id: { in: cleanupIds } } }),
     ]);
   } finally { await prisma.$disconnect(); }
 }
