@@ -13,6 +13,12 @@ void main() {
       'https://operator.test/api', 'https://operator.test/?q=1', 'ftp://operator.test']) {
       expect(normalizeHadramoutServer(value), isNull, reason: value);
     }
+    for (final value in ['https://@operator.test', 'https://operator.test:0',
+      'https://operator.test:65536', r'https://operator.test\api',
+      'https://operator.test\u0000', 'https://operator.test/#fragment']) {
+      expect(normalizeHadramoutServer(value), isNull, reason: value);
+    }
+    expect(normalizeHadramoutServer('https://192.168.1.20:8443/'), 'https://192.168.1.20:8443');
     expect(hadramoutServerLabel('https://hadramout.invalid'), 'إعداد الخادم أولاً');
     expect(hadramoutServerLabel('https://radius.operator.test'), contains('radius.operator.test'));
   });
