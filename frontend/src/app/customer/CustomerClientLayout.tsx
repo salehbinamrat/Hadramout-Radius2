@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Home, MessageSquare, User, Receipt, Shield, Menu, X, Package, Clock, LogOut, Bell, CheckCircle2, XCircle, Trash2, Wifi, FileText, PauseCircle, Gift, RefreshCcw, Gauge, Download } from 'lucide-react';
@@ -317,9 +319,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h1 className="text-xs font-bold tracking-wider text-gray-800 truncate max-w-[130px]">
-                  {companyName}
-                </h1>
+                <div className="min-w-0 text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
                 <p className="text-xs text-muted-foreground">لوحة المشتركين</p>
               </div>
             </div>
@@ -395,8 +395,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
         {/* Desktop Header */}
         <header className="salfanet-portal-header hidden lg:flex sticky top-0 z-20 bg-background/80 border-b border-border items-center justify-between px-6 py-3">
           <div>
-            <h2 className="text-sm font-bold text-foreground">بوابة المشتركين</h2>
-            <p className="text-xs text-muted-foreground">{companyName}</p>
+            <div className="min-w-0 text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
           </div>
           <div className="flex items-center gap-3">
             <Clock className="w-4 h-4 text-muted-foreground" />
@@ -501,9 +500,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                 </div>
               )}
               <div>
-                <h1 className="text-sm font-bold text-primary">
-                  {companyName}
-                </h1>
+                <div className="min-w-0 text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
                 <p className="text-sm font-semibold text-foreground">بوابة المشتركين</p>
               </div>
             </div>

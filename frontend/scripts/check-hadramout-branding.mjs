@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseHotspotSpeed, hotspotRateReply, hotspotRateCommand, hotspotVoucherGroup } from '../../backend/src/lib/hotspot-speed.ts';
 import { APK_ROLES, APK_ROLE_LABELS, isApkBuildStatus, apkBuildActionAllowed } from '../src/lib/apk-build-status.ts';
-import { displayCompanyName, displayCompanyFooter, arabicDashboardDate } from '../src/lib/hadramout-display-brand.ts';
+import { displayCompanyName, displayCompanyFooter, arabicDashboardDate, displayTenantName, HADRAMOUT_NAME } from '../src/lib/hadramout-display-brand.ts';
 import { runInNewContext } from 'node:vm';
 import { createHotspotLoginHtml, HOTSPOT_LOGIN_MODES, HOTSPOT_CREDENTIAL_SCRIPT } from '../src/lib/hotspot-login-template.ts';
 import { finishPendingOntTask, pendingOntScope, parseOntTaskAction } from '../../backend/src/lib/ont-task-transition.ts';
@@ -2556,4 +2556,22 @@ test('image design contract is identical in browser and server; validation is no
  const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');
  assert.ok(editor.includes('تم حفظ القالب على الخادم وربطه بالباقات بنجاح.'));
  assert.ok(editor.includes('/api/voucher-templates')); 
+});
+
+
+test('Fixed bilingual product brand is independent of optional tenant identity', () => {
+  assert.equal(HADRAMOUT_NAME, 'حضرموت راديوس');
+  for (const input of [undefined, null, '', '  ', 'SALFANET RADIUS', 'حضرموت رايدوس', 'حضرموت راديوس', 'Hadramout Radius']) assert.equal(displayTenantName(input), '');
+  for (const input of ['نجم نت', 'شركة الإنترنت', 'Najm Network', 'شبكة '.repeat(40).trim()]) assert.equal(displayTenantName(input), input);
+  const component = read('frontend/src/components/HadramoutBrand.tsx');
+  assert.match(component, /data-system-brand="hadramout"/);
+  assert.match(component, /Hadramout Radius/);
+  assert.match(component, /data-tenant-brand/);
+  assert.match(component, /truncate/);
+  assert.match(component, /title=\{tenant\}/);
+  const surfaces = ["frontend/src/app/admin/AdminClientLayout.tsx","frontend/src/app/admin/settings/company/page.tsx","frontend/src/app/admin/login/page.tsx","frontend/src/app/agent/page.tsx","frontend/src/app/customer/login/page.tsx","frontend/src/app/collector/login/page.tsx","frontend/src/app/technician/login/page.tsx","frontend/src/app/customer/CustomerClientLayout.tsx","frontend/src/app/agent/AgentLayoutClient.tsx","frontend/src/app/collector/CollectorPortalLayout.tsx","frontend/src/app/technician/TechnicianPortalLayout.tsx"];
+  for (const path of surfaces) assert.ok(read(path).includes('<HadramoutBrand '), path);
+  const company = read('frontend/src/app/admin/settings/company/page.tsx');
+  assert.ok(company.includes('اسم الشبكة أو الشركة'));
+  assert.ok(company.includes('value={settings.name}'));
 });

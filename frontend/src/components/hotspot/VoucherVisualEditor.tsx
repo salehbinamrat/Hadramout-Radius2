@@ -275,9 +275,16 @@ export default function VoucherVisualEditor({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data?.error || 'تعذر حفظ القالب على الخادم.');
+        const fallback = res.status === 413 ? 'حجم القالب كبير جداً. قلّل حجم صورة الخلفية وأعد المحاولة.'
+          : res.status === 401 || res.status === 403 ? 'انتهت جلسة الدخول أو لا تملك صلاحية حفظ القالب.'
+          : `تعذر حفظ القالب على الخادم (HTTP ${res.status}).`;
+        setError(typeof data?.error === 'string' ? data.error : fallback);
+        return;
+      }
+      if (!data || typeof data.id !== 'string' || !data.id || typeof data.name !== 'string') {
+        setError('لم يؤكد الخادم حفظ القالب. حدّث قائمة القوالب قبل إعادة المحاولة.');
         return;
       }
       setEditingTemplateId(data.id);

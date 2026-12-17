@@ -37,6 +37,7 @@ export interface LocalRouterGuardDecision {
   reason?: string;
   code?:
     | 'ALLOWED_LOCAL'
+    | 'TARGET_UNKNOWN'
     | 'ROUTER_MISSING'
     | 'ROUTER_INACTIVE'
     | 'ROUTER_NOT_LOCAL'
@@ -79,7 +80,12 @@ export function evaluateCentralAccountWritePolicy(params: {
     };
   }
 
-  if (!router) {
+  // Runtime callers must not bypass the guard with an unknown target.
+  if (target !== 'hotspot_user' && target !== 'ppp_secret') {
+    return { allowed: false, code: 'TARGET_UNKNOWN', reason: 'Unknown local MikroTik write target' };
+  }
+
+  if (!router || typeof router.id !== 'string' || !router.id.trim()) {
     return {
       allowed: false,
       code: 'ROUTER_MISSING',

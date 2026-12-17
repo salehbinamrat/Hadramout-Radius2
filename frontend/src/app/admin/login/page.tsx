@@ -1,5 +1,7 @@
 'use client';
 
+import { HadramoutBrand } from '@/components/HadramoutBrand';
+
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { LoginLogo } from '@/components/auth/LoginLogo';
 import { ThemeSwitcher } from '@/components/ao';
@@ -182,7 +184,7 @@ function LoginForm() {
         <div className="relative z-10">
           <span className="text-xs font-semibold text-white">لوحة الإدارة</span>
           <h1 className="text-[1.375rem] sm:text-2xl font-extrabold text-white mt-1 leading-tight tracking-tight">
-            {companyName}
+            <HadramoutBrand companyName={companyName} />
           </h1>
           <p className="text-sm text-white mt-2 leading-relaxed">
             حل متكامل لإدارة فوترة مزودي الإنترنت وإدارة مشتركي MikroTik تلقائيًا.
@@ -200,6 +202,7 @@ function LoginForm() {
           <div className="mb-3 flex justify-end"><ThemeSwitcher /></div>
 
           <LoginLogo src={companyLogo} alt={companyName} fallbackIcon={step === 'twoFactor' ? Smartphone : Shield} />
+           <div className="my-3 min-w-0 text-center text-foreground"><HadramoutBrand companyName={companyName} compact /></div>
 
           {/* Subtitle */}
           <p className="text-center text-sm text-primary dark:text-brand-300 font-semibold mb-6">
@@ -369,7 +372,7 @@ function LoginForm() {
           </div>
           {/* Company name */}
           <h1 className="text-[1.375rem] sm:text-2xl font-extrabold leading-tight mb-2 text-foreground tracking-tight">
-            {companyName}
+            <HadramoutBrand companyName={companyName} />
           </h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-primary" />
           <p className="text-base text-muted-foreground mb-6 leading-relaxed">
